@@ -1,11 +1,22 @@
 %{
-  open Absyn
-  open Lexing
-  open Field_props
-  open Resources
-  open Flags
-  open Exceptions
-  open Helpers
+open Absyn
+open Lexing
+open Resources
+open Flags
+open Exceptions
+open Helpers
+open Notes
+
+let string_to_field s = match s with
+  | "empty" -> StringSet.empty
+  | "all" -> StringSet.of_list(Notes.compiler_notes.properties |> StringMap.bindings |> List.map fst)
+  | _ -> (match StringMap.find_opt s Notes.compiler_notes.properties with
+    | Some (StaticProperty,_)
+    | Some (ComputedProperty _,_) -> StringSet.singleton s
+    | Some (CompoundProperty set,_) -> set
+    | None -> raise_failure ("Unknown field value: "^s)
+  )
+
 
 (*type var_name_generator = { mutable next : int }
 let vg = ( {next = 0;} )
@@ -62,6 +73,9 @@ let features fs =
 
 %start main
 %type <Absyn.file> main
+
+%start main_expression
+%type <Absyn.expression> main_expression
 %%
 
 %public seperated_or_empty(S,C):
@@ -79,6 +93,10 @@ let features fs =
 
 main:
   stmt* EOF     { (File($1, 0)) }
+;
+
+main_expression:
+  expression EOF { $1 }
 ;
 
 simple_typ:

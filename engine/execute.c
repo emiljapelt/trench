@@ -22,6 +22,10 @@ void debug_print(exec_context* c) {
         case EVENT_CONTEXT:
             fprintf(stderr,"\nEvent %s\n", c->event->template->name);
             break;
+
+        case FIELD_PROPERTY_CONTEXT:
+            fprintf(stderr,"\nProp %i\n", c->field_prop_related.entity->id);
+            break;
     }
     
     for(int i = 0; i < c->sp; i++) {

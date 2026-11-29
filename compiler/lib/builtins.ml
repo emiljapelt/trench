@@ -601,7 +601,7 @@ let generate_initial_scope () : identifier list =
   List.map (fun b -> Const(b.name, Expr(b.expr,0))) builtins
   
 
-let get_syscalls () = [ (* EXPERIMENTAL *)
+let get_syscalls () = [
   Const("set_color", Expr(builtin_func (T_Int) [T_Array(T_Int, 2); T_Int; T_Int] (-43), 0));
   Const("set_symbol", Expr(builtin_func (T_Int) [T_Array(T_Int, 2); T_Int] (-44), 0));
   Const("render", Expr(builtin_func (T_Int) [T_Int] (-45), 0));
@@ -616,9 +616,9 @@ let get_syscalls () = [ (* EXPERIMENTAL *)
   (* -54 and -55 should not be called willy nilly *)
   Const("x", Expr(ASM(TE_Type T_Int, [Instr_Place;I(-56);Instr_Place;I(0);Instr_Call]), 0));
   Const("y", Expr(ASM(TE_Type T_Int, [Instr_Place;I(-57);Instr_Place;I(0);Instr_Call]), 0));
+  Const("field_get_first_vehicle", Expr(builtin_func (T_Int) [T_Int; T_Int] (-58), 0));
+  Const("field_has_enemy", Expr(builtin_func (T_Int) [T_Int; T_Int; T_Int] (-59), 0));
+  Const("field_has_ally", Expr(builtin_func (T_Int) [T_Int; T_Int; T_Int] (-60), 0));
+  Const("field_properties", Expr(builtin_func (T_Field) [T_Int; T_Int; T_Int] (-61), 0));
+  Const("id", Expr(ASM(TE_Type T_Int, [Instr_Place;I(-62);Instr_Place;I(0);Instr_Call]), 0));
 ]
-
-(* 
-x = -56
-y = -57
-ASM(TE_Type T_Int, [Instr_Meta; I(0)]); *)

@@ -1,7 +1,7 @@
 open Absyn
 open ProgramRep
 open Exceptions
-open Field_props
+(*open Field_props*)
 open Resources
 open Helpers
 open Flags
@@ -10,7 +10,6 @@ open Flags
 
 let raise_failure_on ln msg = raise (Failure (None, Some ln, msg))
 let raise_expr_failure (Expr(_,ln)) msg = raise (Failure (None, Some ln, msg))
-
 
 (*** Compiling functions ***)
 
@@ -129,6 +128,8 @@ let rec is_constant state (Expr(expr, _)) = match expr with
 
 let is_true i = i > 0
 
+let field_value = StringSet.to_list >> List.map (fun s -> StringMap.find s Notes.compiler_notes.properties) >> List.map snd >> List.fold_left (+) 0
+
 let constantify expr = match expr with
   | Expr(e,ln) -> (match e with
     | Random -> Expr(Int(Random.int Int.max_int), ln)
@@ -170,12 +171,12 @@ and reduce_expr state expr = match expr with
     | Plus, StructureLiteral entries1, StructureLiteral entries2 -> StructureLiteral(entries1 @ entries2)
     | Times, StructureLiteral entries, Int i
     | Times, Int i, StructureLiteral entries -> StructureLiteral(List.init i (fun _ -> entries) |> List.flatten)
-    | Plus, Field a, Field b -> Field(FieldPropSet.union a b) (* Remove ?? *)
-    | Minus, Field a, Field b -> Field(FieldPropSet.diff a b)
-    | And, Field a, Field b -> Field(FieldPropSet.inter a b)
-    | Or, Field a, Field b -> Field(FieldPropSet.union a b)
-    | LessOrEqual, Field a, Field b -> Int(if FieldPropSet.subset b a then 1 else 0)
-    | GreaterOrEqual, Field a, Field b -> Int(if FieldPropSet.subset a b then 1 else 0)
+    | Plus, Field a, Field b -> Field(StringSet.union a b) (* Remove ?? *)
+    | Minus, Field a, Field b -> Field(StringSet.diff a b)
+    | And, Field a, Field b -> Field(StringSet.inter a b)
+    | Or, Field a, Field b -> Field(StringSet.union a b)
+    | LessOrEqual, Field a, Field b -> Int(if StringSet.subset b a then 1 else 0)
+    | GreaterOrEqual, Field a, Field b -> Int(if StringSet.subset a b then 1 else 0)
 
     (* proper subset *)
     (*
@@ -183,8 +184,8 @@ and reduce_expr state expr = match expr with
     | Greater, Field a, Field b -> Int(if FieldPropSet.subset a b && not(FieldPropSet.equal a b) then 1 else 0)
     *)
 
-    | IsCompare, Field a, Field b -> Int(if FieldPropSet.subset b a then 1 else 0)
-    | AnyCompare, Field a, Field b -> Int(if not(FieldPropSet.disjoint a b) then 1 else 0)
+    | IsCompare, Field a, Field b -> Int(if StringSet.subset b a then 1 else 0)
+    | AnyCompare, Field a, Field b -> Int(if not(StringSet.disjoint a b) then 1 else 0)
     | _ -> Binary_op(op, e1, e2)
   )
   | Unary_op(op, e) -> (
@@ -241,7 +242,7 @@ and reduce_expr state expr = match expr with
   | SizeOf expr -> (
     let e = reduce_expression state expr in
     match get_expr e with
-    | Field f -> Int(FieldPropSet.cardinal f)
+    | Field f -> Int(StringSet.cardinal f)
     | StructureLiteral entries -> Int(List.length entries)
     | IdentifierAccess name -> (match lookup_value name state.scopes with
       | Some(_, (Const(_, Expr(StructureLiteral entries,_)), _)) -> Int(List.length entries)
@@ -405,7 +406,7 @@ let rec compile_expr (state:compile_state) (Expr(expr, ln) as expression) : (typ
     let (t, instrs) = compile_expr state e in 
     match op, t with 
       | Negate, T_Int -> (T_Int, instrs @ [Instr_Not])
-      | Negate, T_Field -> (T_Field, [Instr_Place ; I(field_value all_field)] @ instrs @ [Instr_BinNot ; Instr_BinAnd])
+      | Negate, T_Field -> (T_Field, [Instr_Place ; I((Int.shift_left 1 (StringMap.cardinal Notes.compiler_notes.properties)) - 1)] @ instrs @ [Instr_BinNot ; Instr_BinAnd])
       | _ -> raise_failure "Unknown unary operation"
   )
   (* true = pre *)

@@ -13,6 +13,9 @@ type compiler_notes = {
   mutable event_templates : event_template list;
   mutable compilation_cache : (typ * instruction list) IntMap.t;
 
+  mutable tile_struct : identifier;
+  mutable properties : (field_prop * int) StringMap.t;
+
   mutable syslib : compile_state * instruction list;
 }
 
@@ -26,6 +29,9 @@ let compiler_notes = {
   system_library = None;
   event_templates = [];
   compilation_cache = IntMap.empty;
+
+  properties = StringMap.empty;
+  tile_struct = Const("", Expr(Null,0)) ;
 
   syslib = {scopes = { local = None ; global = [] }; size = 0; labels = StringSet.empty; break = None; continue = None; ret_type = None;} , [];
 }

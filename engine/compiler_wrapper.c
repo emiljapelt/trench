@@ -6,7 +6,6 @@
 #include <caml/mlvalues.h>
 #include <caml/callback.h>
 #include <caml/alloc.h>
-#include <caml/bigarray.h>
 
 #include "compiler_wrapper.h"
 
@@ -56,21 +55,17 @@ field_state* create_map(char* map_data, const int x, const int y) {
 
     return map;
 }
-/*
 
-CONSIDER GOING BACK TO ARRAY FROM BIGARRAY?????
-
-*/
 directive_info load_directive_to_struct(value comp, int stack_size) {
 
-    int dir_len = ((int*)Caml_ba_array_val(comp)->data)[0];
+    int dir_len = Int_val(Field(comp, 0));
     //int dir_len = Int_val(Field(comp, 0));
     int* stack = malloc(sizeof(int) * stack_size);
     int* dir = malloc(sizeof(int) * dir_len);
 
     for(int i = 0; i < dir_len; i++) {
 
-        dir[i] = ((int*)Caml_ba_array_val(comp)->data)[i+1];
+        dir[i] = Int_val(Field(comp, i+1));;
         //fprintf(stderr, "%i ", dir[i]);
     }
 
@@ -293,6 +288,8 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
 
             const unsigned int event_template_count = Int_val(Field(unwrapped_result, 20));
             value _event_templates = Field(unwrapped_result, 21);
+            const unsigned int computed_field_property_count = Int_val(Field(unwrapped_result, 22));
+            value _computed_field_properties = Field(unwrapped_result, 23);
 
             *gs = (game_state) {
                 .round = 1,
@@ -308,10 +305,12 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 .events = array_list.create(10),
                 .event_template_count = event_template_count,
                 .event_templates = malloc(sizeof(event_template) * event_template_count),
+                .computed_field_property_count = computed_field_property_count,
+                .computed_field_properties = malloc(sizeof(computed_field_property) * computed_field_property_count),
             };
 
             for(int i = 0; i < event_template_count; i++) {
-                value template = Field(Field(unwrapped_result, 21),i);
+                value template = Field(_event_templates, i);
                 value program = Field(template, 1);
                 int program_len = Int_val(Field(program, 0));
                 gs->event_templates[i].name = strdup(String_val(Field(template, 0)));
@@ -323,6 +322,12 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 
                 for(int j = 0; j < program_len; j++)
                     gs->event_templates[i].program[j] = Int_val(Field(program, j+1));
+            }
+
+            for(int i = 0; i < computed_field_property_count; i++) {
+                value prop = Field(_computed_field_properties, i);
+                gs->computed_field_properties[i].value = Int_val(Field(prop, 0));
+                gs->computed_field_properties[i].program = load_directive_to_struct(Field(prop, 1), 100); /* Control size with an option? */
             }
 
             memset(gs->feed, ' ', feed_size);
@@ -346,6 +351,7 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
             }
 
             stateless_stack = malloc(sizeof(int) * gr->stack_size);
+            field_properties_stack = malloc(sizeof(int) * gr->stack_size);
 
             setup_default_resource_registry(Field(unwrapped_result, 10));
 

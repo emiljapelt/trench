@@ -434,6 +434,7 @@ typedef enum {
     META_ACTIONS =      6,
 } meta_value;
 
+// This may no longer be nessesary
 int instr_meta(exec_context* c) {
     meta_value meta = (meta_value)c->program[c->dp++];
 

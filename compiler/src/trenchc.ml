@@ -32,6 +32,7 @@ let game_to_trg (game : Trenchclib.Compile.compiled_game_file) =
     ("feed_width", TRGInt game.feed_width);
     ("features", TRGArray(Trenchclib.Flags.compile_flags.features |> StringSet.to_list |> List.map (fun f -> TRGString f)));
     ("themes", TRGArray(Trenchclib.Flags.compile_flags.themes |> StringSet.to_list |> List.map (fun f -> TRGString f)));
+    ("properties", TRGObject(Trenchclib.Notes.compiler_notes.properties |> StringMap.map (fun (_,i) -> TRGInt i)))
   ] |> Trenchclib.Helpers.StringMap.of_list)
 
 let print_compiled_game = game_to_trg >> pretty_print >> Printf.printf "%s\n"

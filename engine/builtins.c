@@ -1653,6 +1653,33 @@ void get_location_from_context(exec_context* c, int* x, int* y) {
         case ENTITY_CONTEXT:
             location_coords(c->entity->location, x, y);
             break;
+
+        case FIELD_PROPERTY_CONTEXT:
+            *x = c->field_prop_related.x;
+            *y = c->field_prop_related.y;
+            break;
+    }    
+}
+
+int get_entity_id_from_context(exec_context* c) {
+    switch (c->type) {
+        case EVENT_CONTEXT:
+            switch (c->event->context.type) {
+                case ENTITY_EVENT_CONTEXT:
+                    entity_t* entity = get_entity_from_id(_gs->entities, c->event->context.entity);
+                    if (entity == NULL) return -1;
+                    return entity->id;
+            
+                case FIELD_EVENT_CONTEXT:
+                    return -1;
+            }
+            return -1;
+
+        case ENTITY_CONTEXT:
+            return c->entity->id;
+
+        case FIELD_PROPERTY_CONTEXT:
+            return c->field_prop_related.entity->id;
     }    
 }
 
@@ -1667,6 +1694,109 @@ int syscall_get_y(exec_context* c) {
     int x,y;
     get_location_from_context(c, &x, &y);
     c->stack[c->sp++] = y;
+    return 0;
+}
+
+int syscall_get_id(exec_context* c) {
+    c->stack[c->sp++] = get_entity_id_from_context(c);
+    return 0;
+}
+
+int syscall_field_get_first_vehicle(exec_context* c) {
+    int y = c->stack[--c->sp];
+    int x = c->stack[--c->sp];
+
+    field_state* field = fields.get(x,y);
+    if (field == NULL) {
+        c->stack[c->sp++] = INSTR_OUT_OF_BOUNDS;
+        return 0;
+    }
+
+    for(int i = 0; i < field->entities->count; i++) {
+        entity_t* entity = array_list.get(field->entities,i);
+        if (entity->type == ENTITY_VEHICLE) {
+            c->stack[c->sp++] = entity->id;
+            return 0;
+        }
+    }
+
+    c->stack[c->sp++] = INSTR_ERROR;
+    return 0;
+}
+
+
+int syscall_field_has_enemy(exec_context* c) {
+    int y = c->stack[--c->sp];
+    int x = c->stack[--c->sp];
+    int id = c->stack[--c->sp];
+
+    field_state* field = fields.get(x,y);
+    if (field == NULL) {
+        c->stack[c->sp++] = INSTR_OUT_OF_BOUNDS;
+        return 0;
+    }
+
+    entity_t* entity = get_entity_from_id(_gs->entities, id);
+
+    if (entity != NULL)
+    for(int i = 0; i < field->entities->count; i++) {
+        entity_t* ent = array_list.get(field->entities,i);
+        if (entity->type == ENTITY_PLAYER && ent->type == ENTITY_PLAYER && ent->player->team != NULL && ent->player->team != entity->player->team) {
+            c->stack[c->sp++] = INSTR_SUCCESS;
+            return 0;
+        }
+    }
+
+    c->stack[c->sp++] = INSTR_ERROR;
+    return 0;
+}
+
+int syscall_field_has_ally(exec_context* c) {
+    int y = c->stack[--c->sp];
+    int x = c->stack[--c->sp];
+    int id = c->stack[--c->sp];
+
+    field_state* field = fields.get(x,y);
+    if (field == NULL) {
+        c->stack[c->sp++] = INSTR_OUT_OF_BOUNDS;
+        return 0;
+    }
+
+    entity_t* entity = get_entity_from_id(_gs->entities, id);
+
+    if (entity != NULL)
+    for(int i = 0; i < field->entities->count; i++) {
+        entity_t* ent = array_list.get(field->entities,i);
+        if (entity->type == ENTITY_PLAYER && ent->type == ENTITY_PLAYER && ent->player->team != NULL && ent->player->team == entity->player->team) {
+            c->stack[c->sp++] = INSTR_SUCCESS;
+            return 0;
+        }
+    }
+
+    c->stack[c->sp++] = INSTR_ERROR;
+    return 0;
+}
+
+int syscall_field_properties(exec_context* c) {
+    int y = c->stack[--c->sp];
+    int x = c->stack[--c->sp];
+    int id = c->stack[--c->sp];
+
+    // Might be to large an assumption, that this get a player...
+    entity_t* player = get_entity_from_id(_gs->entities, id);
+    if (player == NULL) {
+        c->stack[c->sp++] = 0;
+        return 0;
+    }
+
+    field_state* field = fields.get(x,y);
+    if (field == NULL) {
+        c->stack[c->sp++] = 0;
+        return 0;
+    }
+
+    c->stack[c->sp++] = fields.properties_of_field(field, player->player);
+    _log(DEBUG, ">>> %i", c->stack[c->sp-1]);
     return 0;
 }
 
@@ -1730,7 +1860,11 @@ int handle_builtin_function(exec_context* c, builtin_func func_addr) {
         case SYSCALL_CREATE_EVENT: return syscall_create_event(c);
         case SYSCALL_GET_X: return syscall_get_x(c);
         case SYSCALL_GET_Y: return syscall_get_y(c);
-
+        case SYSCALL_FIELD_GET_FIRST_VEHICLE: return syscall_field_get_first_vehicle(c);
+        case SYSCALL_FIELD_HAS_ALLY: return syscall_field_has_ally(c);
+        case SYSCALL_FIELD_HAS_ENEMY: return syscall_field_has_enemy(c);
+        case SYSCALL_FIELD_PROPERTIES: return syscall_field_properties(c);
+        case SYSCALL_GET_ID: return syscall_get_id(c);
     }
 }
 

@@ -75,6 +75,11 @@ typedef enum {
     SYSCALL_CREATE_EVENT = -55,
     SYSCALL_GET_X = -56,
     SYSCALL_GET_Y = -57,
+    SYSCALL_FIELD_GET_FIRST_VEHICLE = -58,
+    SYSCALL_FIELD_HAS_ENEMY = -59,
+    SYSCALL_FIELD_HAS_ALLY = -60,
+    SYSCALL_FIELD_PROPERTIES = -61,
+    SYSCALL_GET_ID = -62,
 } builtin_func;
 
 int handle_builtin_function(exec_context* c, builtin_func func_addr);

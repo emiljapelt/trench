@@ -2,12 +2,13 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "game_state.h"
 #include "damage.h"
 #include "tile.h"
 #include "log.h"
-
+#include "execute.h"
 
 
 field_state* get_field(const int x, const int y) {
@@ -142,18 +143,49 @@ int has_trap(field_state* field) {
     return result;
 }*/
 
+int* field_properties_stack;
+exec_context field_properties_exec_context;
+
 unsigned int properties_of_field(field_state* field, player_state* player) {
+    int x, y;
+    location_coords(field_location_from_field(field), &x, &y);
+
     unsigned int result = get_tile_properties(field->tiles);
-    if (has_player(field)) result |= PROP_PLAYER;
+
+    _log(DEBUG, ">> %i", result);
+
+    for(int i = 0; i < _gs->computed_field_property_count; i++) {
+        
+        memset(field_properties_stack, 0, sizeof(int) * 100); // stack size control
+        field_properties_exec_context = (exec_context) {
+            .bp = 0,
+            .dp = 0,
+            .sp = 0,
+            .stack = field_properties_stack,
+            .actions = -1,
+            .steps = -1,
+            .field_prop_related = {
+                .entity = player->entity,
+                .x = x,
+                .y = y,
+            },
+            .type = FIELD_PROPERTY_CONTEXT,
+            .program = _gs->computed_field_properties[i].program.directive,
+            .program_len = _gs->computed_field_properties[i].program.dir_len,
+        };
+
+        exec(&field_properties_exec_context);
+
+        if (field_properties_stack[0] > 0)
+            result |= _gs->computed_field_properties[i].value;
+    }
+
+    /*if (has_player(field)) result |= PROP_PLAYER;
     if (has_enemy(field, player)) result |= PROP_IS_ENEMY;
     if (has_ally(field, player)) result |= PROP_IS_ALLY;
     if (has_trap(field)) result |= PROP_TRAPPED;
-    if (has_vehicle(field)) result |= PROP_IS_VEHICLE;
+    if (has_vehicle(field)) result |= PROP_IS_VEHICLE;*/
     return result;
-}
-
-unsigned int properties(const int x, const int y, player_state* player) {
-    return properties_of_field(fields.get(x,y), player);
 }
 
 void destroy_field(field_state* field, char* death_msg) {
@@ -508,7 +540,6 @@ field_visual get_field_visual(const int x, const int y, field_state* field) {
 const fields_namespace fields = {
     .get = &get_field,
     .set = &set_field,
-    .properties = &properties,
     .properties_of_field = &properties_of_field,
     .destroy_field = &destroy_field,
     .damage_field = &damage_field,

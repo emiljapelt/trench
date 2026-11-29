@@ -14,7 +14,7 @@ int boat_move(vehicle_state* v, player_state* player, direction d) {
     if(!location_coords(v->entity->location, &x, &y))
         return INSTR_ERROR;
 
-    if (fields.properties(x,y, player) & PROP_OBSTRUCTION)
+    if (fields.properties_of_field(fields.get(x,y), player) & PROP_OBSTRUCTION)
         return INSTR_OBSTRUCTED;
 
     move_coord(&x, &y, d, 1);

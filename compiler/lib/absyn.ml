@@ -12,59 +12,12 @@ type scope =
     | LocalScope
     | GlobalScope
 
-type field_prop = 
-    | Obstruction_Prop
-    | Player_Prop
-    | Trapped_Prop
-    | Flammable_Prop
-    | Cover_Prop
-    | Shelter_Prop
-    | Meltable_Prop
-    | IsEmpty_Prop
-    | IsTrench_Prop
-    | IsIceBlock_Prop
-    | IsTree_Prop
-    | IsOcean_Prop
-    | IsWall_Prop
-    | IsBridge_Prop
-    | IsClay_Prop
-    | IsMineShaft_Prop
-    | IsMountain_Prop
-    | Enemy_Prop
-    | Ally_Prop
-    | Vehicle_Prop
+type field_prop =
+    | StaticProperty
+    | ComputedProperty of string (* Expression *)
+    | CompoundProperty of StringSet.t (* List of property names *)
 
-let prop_index p = match p with
-  | Obstruction_Prop ->     0b00000000000000000000000000000001
-  | Player_Prop ->          0b00000000000000000000000000000010
-  | Trapped_Prop ->         0b00000000000000000000000000000100
-  | Flammable_Prop ->       0b00000000000000000000000000001000
-  | Cover_Prop ->           0b00000000000000000000000000010000
-  | Shelter_Prop ->         0b00000000000000000000000000100000
-  | Meltable_Prop ->        0b00000000000000000000000001000000
-  | IsEmpty_Prop ->         0b00000000000000000000000010000000
-  | IsTrench_Prop ->        0b00000000000000000000000100000000
-  | IsIceBlock_Prop ->      0b00000000000000000000001000000000
-  | IsTree_Prop ->          0b00000000000000000000010000000000
-  | IsOcean_Prop ->         0b00000000000000000000100000000000
-  | IsWall_Prop ->          0b00000000000000000001000000000000
-  | IsBridge_Prop ->        0b00000000000000000010000000000000
-  | IsClay_Prop ->          0b00000000000000000100000000000000
-  | IsMineShaft_Prop ->     0b00000000000000001000000000000000
-  | IsMountain_Prop ->      0b00000000000000010000000000000000
-  | Enemy_Prop ->           0b00000000000000100000000000000000
-  | Ally_Prop ->            0b00000000000001000000000000000000
-  | Vehicle_Prop ->         0b00000000000010000000000000000000
-
-module FieldProp = struct
-  type t = field_prop
-  let compare = fun a b -> Int.compare (prop_index a) (prop_index b)
-end
-module FieldPropSet = Set.Make(FieldProp)
-
-type field = FieldPropSet.t
-
-let field_value = FieldPropSet.to_list >> List.map prop_index >> List.fold_left (+) 0
+type field = StringSet.t
 
 type typ =
     | T_Int
@@ -278,6 +231,23 @@ type event_template = ET of {
     event_type: int;
     event_kind: int;
     arguments: (string * typ) list;
+}
+
+type symbol = 
+    | Symbol of int (* UTF-8 *)
+    | Connector of string list
+
+type tile_template = TT of {
+    name: string;
+    trm: char;
+    foreground: (int*int*int);
+    transparent_foreground: bool;
+    background: (int*int*int);
+    transparent_background: bool;
+    properties: string list;
+    transparent_properties: bool;
+    symbol_modifier: int;
+    symbol: symbol;
 }
 
 type exec_mode =

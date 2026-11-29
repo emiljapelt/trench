@@ -22,6 +22,11 @@ typedef struct team_state {
     unsigned int members_alive;
 } team_state;
 
+typedef struct computed_field_property {
+    int value;
+    directive_info program;
+} computed_field_property;
+
 typedef struct game_state {
     unsigned int round;
     unsigned int latest_print;
@@ -37,6 +42,8 @@ typedef struct game_state {
     team_state* team_states;
     unsigned int event_template_count;
     event_template* event_templates;
+    unsigned int computed_field_property_count;
+    computed_field_property* computed_field_properties;
 } game_state;
 
 extern game_state* _gs;

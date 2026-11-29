@@ -6,6 +6,7 @@
                       [
                         "false", FALSE;
                         "true", TRUE;
+                        "null", NULL;
                       ]
   
   let char_of_string s lexbuf = match s with
@@ -34,6 +35,8 @@ rule lex = parse
     |   ('\r''\n' | '\n')        { incr_linenum lexbuf ; lex lexbuf }
     |   "//" [^ '\n' '\r']* ('\r''\n' | '\n' | eof)       { incr_linenum lexbuf ; lex lexbuf }
     |  '-'? ['0'-'9']+ as lxm { CSTINT (int_of_string lxm) }
+    |  "0x" ['0'-'9' 'a'-'f' 'A'-'F']+ as lxm { CSTINT (int_of_string lxm) }
+    |  "0b" ('0' | '1')+ as lxm { CSTINT (int_of_string lxm) }
     |  '-'? ['0'-'9']+ '.' ['0'-'9']+ as lxm { CSTFLOAT (Float.of_string lxm) }
     |   '"' [^ '"']*? '"' as str { CSTSTRING (String.sub str 1 (String.length str - 2)) }
     |   ['A'-'Z' 'a'-'z' '_']['A'-'Z' 'a'-'z' '0'-'9' '_']* as id

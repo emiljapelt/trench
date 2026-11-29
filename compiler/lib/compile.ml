@@ -263,16 +263,70 @@ let load_event_template (name, o) : event_template =
 
 let load_event_templates o : event_template list = mapo load_event_template o
 
+let load_symbol o = match o.value with
+  | TRGInt i -> Symbol i
+  | TRGArray _ -> Connector(o |> filter is_string |> map load_string) (* check that properties exist *)
+  | _ -> expected "an int or a list of properties" o
+
+let load_symbol_modifier o = match o.value with
+  | TRGNull -> 0
+  | TRGString s -> (match String.lowercase_ascii s with
+    | "bold" -> 1
+    | "slim" -> 2
+    | "italic" -> 3
+    | "underline" -> 4
+    | _ -> expected "a valid symbol modifier" o
+  )
+  | _ -> expected "a string" o
+
+let load_tile_template props (name, o) : tile_template = TT {
+  name = (props ; name);
+  symbol = o |> entry "symbol" |> load_symbol;
+  trm = o |> entry "trm" |> load_string |> (fun str -> String.get str 0); (* default, null *)
+  foreground = o |> entry "foreground" |> load_color; (*default, white*)
+  transparent_foreground = o |> entry "transparent_foreground" |> default (TRGBool false) |> load_bool;
+  background = o |> entry "background" |> load_color; (*default, black*)
+  transparent_background = o |> entry "transparent_background" |> default (TRGBool false) |> load_bool;
+  properties = o |> entry "properties" |> filter is_string |> map load_string |> StringSet.of_list |> StringSet.to_list; (* check props *)
+  transparent_properties = o |> entry "transparent_properties" |> default (TRGBool false) |> load_bool;
+  symbol_modifier = o |> entry "symbol_modifier" |> load_symbol_modifier;
+}
+
+let load_tile_templates props o : tile_template list = mapo (load_tile_template props) o
+
+
+(* Validations are needed *)
+let load_property (name, o) = (name, match o.value with
+  | TRGNull -> StaticProperty
+  | TRGString s -> ComputedProperty s
+  | TRGArray _ -> CompoundProperty (StringSet.of_list(o |> filter is_string |> map load_string))
+  | _ -> expected "a valid property definition" o
+)
+
+let load_properties o = mapo load_property o
+
+let property_bit props =
+  List.fold_left (fun (i,res) (n,p) -> match p with
+    | CompoundProperty _ -> (i, (n,(p,0))::res)
+    | _ -> (i+1, (n,(p,Int.shift_left 1 i))::res)
+  ) (0,[]) props |> snd
+
 let load_game o : game_setup = 
   Flags.set_auto_resize (o |> entry "auto_resize" |> default (TRGBool true) |> load_bool);
   Flags.set_features (o |> entry "features" |> default (TRGBool false) |> load_features);
   Flags.set_themes (o |> entry "themes" |> default (TRGBool false) |> load_themes);
   Flags.set_settings (o |> entry "settings" |> default (TRGObject StringMap.empty));
 
+  let properties = o |> entry "properties" |> load_properties in
+  let property_map = properties |> property_bit |> StringMap.of_list in
+
+  Notes.compiler_notes.properties <- property_map;
   Notes.compiler_notes.system_library <- o |> entry "system_library" |> optional_load load_string;
   Notes.compiler_notes.shared_library <- o |> entry "library" |> optional_load load_string;
   Notes.compiler_notes.size_limit <- o |> entry "program_size_limit" |> default (TRGInt (-1)) |> load_int;
   Notes.compiler_notes.stack_size <- o |> entry "stack_size" |> default (TRGInt 1000) |> load_int;
+  
+  (*let tile_templates = o |> entry "tiles" |> default (TRGObject StringMap.empty) |> load_tile_templates properties in*)
 
   GS {
     teams = o |> entry "teams" |> load_teams;
@@ -364,7 +418,9 @@ type compiled_game_file = {
   feed_width: int;
   feed: bool;
   event_template_count: int;
-  event_templates: compiled_event_template array
+  event_templates: compiled_event_template array;
+  computed_field_property_count: int;
+  computed_field_properties: (int * int array) array;
 }
 
 let empty_file = File([],0)  (* Not a good solution *)
@@ -398,7 +454,6 @@ let segment_map seqs l =
 (* Consider some caching 
   - Requires non-mutating const funcs (maybe seperate const cache?)
 *)
-
 
 let event_creation_functions () = 
   Const("create_event", Expr(StructureLiteral(
@@ -473,6 +528,21 @@ let compile_player_file path team = try (
 | Failure(None,ln,msg) -> Error(format_failure (Failure(Some path, ln, msg)))
 | Failure _ as f -> Error(format_failure f)
 
+let compile_computed_field_properties () = 
+  let computed_field_properties = Notes.compiler_notes.properties |> StringMap.filter_map (fun _ (p,i) -> match p with
+    | ComputedProperty expr -> Some(expr, i)
+    | _ -> None
+  ) |> StringMap.to_list |> Array.of_list
+  in
+  let state = { scopes = { local = None ; global = get_syscalls () @ builtin_types } ; size = 0; ret_type = None; continue = None; break = None; labels = StringSet.empty } in
+  computed_field_properties |> Array.map (fun (n, (e,i)) ->
+    let expr = parse Tr_parser.main_expression Tr_lexer.start n e in
+    let (t,insts) = compile_expr state expr in
+    if not(t = T_Int) then raise_failure ("property expression must be of type 'int', but '"^n^"' was of type '"^type_string t^"'")
+    else (i, instructions_to_int_array insts)
+  )
+
+
 let game_setup_player (PI player) = 
   if (List.length player.files < 1) then raise_failure ("Player with no files: " ^ player.name)
   else
@@ -497,6 +567,7 @@ let format_game_setup (GS gs) =
   let teams = gs.teams |> team_list |> Array.of_list in
   let players = player_list gs.teams in
   Notes.compiler_notes.event_templates <- gs.event_templates ;
+  let computed_field_properties = compile_computed_field_properties () in
   let event_templates = List.map compile_event_template gs.event_templates |> Array.of_list in
   {
     actions = gs.actions;
@@ -521,6 +592,8 @@ let format_game_setup (GS gs) =
     feed = gs.feed;
     event_templates = event_templates;
     event_template_count = Array.length event_templates;
+    computed_field_property_count = Array.length computed_field_properties;
+    computed_field_properties = computed_field_properties;
   }
 
 let compile_game_file path = try (
@@ -538,4 +611,4 @@ let compile_game_file path = try (
 
 
 let _ = Callback.register "compile_game_file" compile_game_file
-let _ = Callback.register "compile_player_file" (fun path team -> compile_player_file path team |> Result.map (fun program -> program |> Array.map Int32.of_int |> Bigarray.Array1.of_array Int32 C_layout))
+let _ = Callback.register "compile_player_file" (fun path team -> compile_player_file path team)

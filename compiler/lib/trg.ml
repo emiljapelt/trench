@@ -55,6 +55,13 @@ let entry name tw = match tw.value with
   | TRGObject entries -> { value = entries |> StringMap.find_opt name |> Option.fold ~none:TRGNull ~some:identity ; path = name::tw.path }
   | _ -> expected "an object" tw
 
+let check predicate o = 
+  if (predicate o) then o else expected "predicate to hold" (* Support better messages *)
+
+(*let distinct o = match o.value with
+  | TRGArray a -> 
+  | _ -> o*)
+
 let map f tw = match tw.value with
   | TRGArray a -> a |> List.mapi (fun i e -> { value = e ; path = (string_of_int i)::tw.path }) |> List.map f
   | _ -> expected "an array" tw

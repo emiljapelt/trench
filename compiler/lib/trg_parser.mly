@@ -7,7 +7,7 @@
 %token <string> CSTSTRING
 %token <string> CSTNAME
 %token LPAR RPAR LBRACE RBRACE LBRAKE RBRAKE DOT MINUS
-%token COMMA SEMI COLON EOF TRUE FALSE
+%token COMMA SEMI COLON EOF TRUE FALSE NULL
 /*Low precedence*/
 
 /*High precedence*/
@@ -26,6 +26,7 @@ element:
   | CSTFLOAT { TRGFloat $1 }
   | TRUE { TRGBool true }
   | FALSE { TRGBool false }
+  | NULL { TRGNull }
   | obj { $1 }
   | array { $1 }
 ;

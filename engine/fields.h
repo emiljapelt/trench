@@ -59,6 +59,9 @@ typedef union field_data {
 #define SYMBOL_OVERLAY              0b1000
 
 
+extern int* field_properties_stack;
+extern exec_context field_properties_exec_context;
+
 int connections(int x, int y, field_type field);
 
 typedef struct field_state {
@@ -92,7 +95,7 @@ typedef struct fields_namespace {
     //void (*const remove_field)(field_state* field);
     //int (*const fortify_field)(field_state* field);
     unsigned int (*const properties_of_field)(field_state* field, player_state* player);
-    unsigned int (*const properties)(const int x, const int y, player_state* player);
+    //unsigned int (*const properties)(const int x, const int y, player_state* player);
     //field_builders build;
 } fields_namespace;
 
