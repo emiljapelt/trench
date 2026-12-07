@@ -129,7 +129,7 @@ void move_entity_to_location(entity_t* e, location loc) {
         case FIELD_LOCATION: { 
             field_state* field = curr.field;
             _log(DEBUG, "tiles: %i", field->tiles->count);
-            if (field->tiles->count > 0)
+            if (field->tiles->count > 0) // TODO: Consider if it is only the top tile, which should trigger events. Maybe it could be a property similar to other transparency properties?
                 update_events(e, ((tile*)array_list.get(field->tiles, field->tiles->count-1))->exit_events);
             update_events(e, field->exit_events);
             remove_entity(field->entities, e->id);
