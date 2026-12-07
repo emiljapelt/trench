@@ -16,7 +16,7 @@
 #include "fields.h"
 #include "log.h"
 
-field_state* create_map(char* map_data, const int x, const int y) {
+void create_map(game_state* gs, char* map_data, const int x, const int y) {
     int size = sizeof(field_state)*x*y;
     field_state* map = malloc(size);
 
@@ -43,9 +43,9 @@ field_state* create_map(char* map_data, const int x, const int y) {
         if (map_data) {
             char c = map_data[(_y * x) + _x];
             int i = 0;
-            while (i < tile_template_count) {
-                if (tile_template_lookup[i].trm == map_data[(_y * x) + _x]) {
-                    push_tile(map[(_y * x) + _x].tiles, create_tile(tile_template_lookup + i));
+            while (i < gs->tile_template_count) {
+                if (gs->tile_templates[i].trm == map_data[(_y * x) + _x]) {
+                    push_tile(map[(_y * x) + _x].tiles, create_tile(gs->tile_templates + i));
                     break;
                 }
                 i++;
@@ -53,7 +53,9 @@ field_state* create_map(char* map_data, const int x, const int y) {
         }
     }
 
-    return map;
+    gs->map = map;
+    gs->map_width = x;
+    gs->map_height = y;
 }
 
 directive_info load_directive_to_struct(value comp, int stack_size) {
@@ -260,26 +262,7 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
 
             load_settings_struct(gr, Int_val(Field(unwrapped_result, 13)), Field(unwrapped_result, 14));
 
-            value _map = Field(unwrapped_result, 4);
-            field_state* map = NULL;
-            int map_width;
-            int map_height;
-            switch (Tag_val(_map)) {
-                case 0: { // EmptyMap
-                    map_width = Int_val(Field(_map, 0));
-                    map_height = Int_val(Field(_map, 1));
-                    map = create_map(NULL, map_width, map_height);
-                    break;
-                }
-                case 1: { // FileMap
-                    char* map_data = strdup(String_val(Field(_map, 0)));
-                    map_width = Int_val(Field(Field(_map, 1), 0));
-                    map_height = Int_val(Field(Field(_map, 1), 1));
-                    map = create_map(map_data, map_width, map_height);
-                    free(map_data);
-                    break;
-                }
-            }
+            
 
             int player_count = Int_val(Field(unwrapped_result, 5));
             int team_count = Int_val(Field(unwrapped_result, 7));
@@ -290,21 +273,26 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
             value _event_templates = Field(unwrapped_result, 21);
             const unsigned int computed_field_property_count = Int_val(Field(unwrapped_result, 22));
             value _computed_field_properties = Field(unwrapped_result, 23);
+            const unsigned int tile_template_count = Int_val(Field(unwrapped_result, 24));
+            value _tile_templates = Field(unwrapped_result, 25);
 
             *gs = (game_state) {
                 .round = 1,
                 .latest_print = 1,
-                .map_width = map_width,
-                .map_height = map_height,
+                .map_width = -1, // Loaded further down
+                .map_height = -1, // Loaded further down
                 .id_counter = 0,
                 .entities = array_list.create(player_count + 1),
-                .map = map,
+                .map = NULL, // Loaded further down
                 .feed = malloc(feed_size),
                 .team_count = team_count,
                 .team_states = malloc(sizeof(team_state) * team_count),
-                .events = array_list.create(10),
+                .start_turn_events = array_list.create(5),
+                .end_turn_events = array_list.create(5),
                 .event_template_count = event_template_count,
                 .event_templates = malloc(sizeof(event_template) * event_template_count),
+                .tile_template_count = tile_template_count,
+                .tile_templates = malloc(sizeof(tile_template) * tile_template_count),
                 .computed_field_property_count = computed_field_property_count,
                 .computed_field_properties = malloc(sizeof(computed_field_property) * computed_field_property_count),
             };
@@ -324,10 +312,99 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                     gs->event_templates[i].program[j] = Int_val(Field(program, j+1));
             }
 
+            for(int i = 0; i < tile_template_count; i++) {
+                tile_template* tile = &gs->tile_templates[i];
+                value template = Field(_tile_templates, i);
+
+                tile->trm = Int_val(Field(template, 0)) & 255;
+
+                // Foregorund color
+                if (Is_none(Field(template, 1))) 
+                    tile->transparent_fg = 1;
+                else {
+                    value fg = Some_val(Field(template, 1));
+                    tile->transparent_fg = 0;
+                    tile->fg.r = Int_val(Field(fg, 0)) & 255;
+                    tile->fg.g = Int_val(Field(fg, 1)) & 255;
+                    tile->fg.b = Int_val(Field(fg, 2)) & 255;
+                }
+
+                // Background color
+                if (Is_none(Field(template, 2))) 
+                    tile->transparent_bg = 1;
+                else {
+                    value bg = Some_val(Field(template, 2));
+                    tile->transparent_bg = 0;
+                    tile->bg.r = Int_val(Field(bg, 0)) & 255;
+                    tile->bg.g = Int_val(Field(bg, 1)) & 255;
+                    tile->bg.b = Int_val(Field(bg, 2)) & 255;
+                }
+
+                // Properties
+                if (Is_none(Field(template, 3))) 
+                    tile->transparent_properties = 1;
+                else {
+                    tile->transparent_properties = 0;
+                    tile->properties = Int_val(Some_val(Field(template, 3)));
+                }
+
+                // Symbol modifier
+                tile->mod = Int_val(Field(template, 4));
+
+                // Symbol
+                {
+                    value symbol = Field(template, 5);
+                    switch (Tag_val(symbol)) {
+                        case 0:
+                            tile->symbol.symbol = Int_val(Field(symbol, 0));
+                            tile->symbol.type = tile->symbol.symbol == 0 ? NO_SYMBOL : SYMBOL;
+                            break;
+
+                        case 1:
+                            tile->symbol.connector = Int_val(Field(symbol, 0));
+                            tile->symbol.type = CONNECTOR;
+                            break;
+                    }
+                }
+
+                // Events
+                if (Is_none(Field(template, 6))) 
+                    tile->enter_event = -1;
+                else
+                    tile->enter_event = Int_val(Some_val(Field(template, 6)));
+
+                if (Is_none(Field(template, 7))) 
+                    tile->exit_event = -1;
+                else
+                    tile->exit_event = Int_val(Some_val(Field(template, 7)));
+                
+            }
+
             for(int i = 0; i < computed_field_property_count; i++) {
                 value prop = Field(_computed_field_properties, i);
                 gs->computed_field_properties[i].value = Int_val(Field(prop, 0));
                 gs->computed_field_properties[i].program = load_directive_to_struct(Field(prop, 1), 100); /* Control size with an option? */
+            }
+
+            // Cannot create map before tiles are loaded!
+            value _map = Field(unwrapped_result, 4);
+            int map_width;
+            int map_height; 
+            switch (Tag_val(_map)) {
+                case 0: { // EmptyMap
+                    map_width = Int_val(Field(_map, 0));
+                    map_height = Int_val(Field(_map, 1));
+                    create_map(gs, NULL, map_width, map_height);
+                    break;
+                }
+                case 1: { // FileMap
+                    char* map_data = strdup(String_val(Field(_map, 0)));
+                    map_width = Int_val(Field(Field(_map, 1), 0));
+                    map_height = Int_val(Field(Field(_map, 1), 1));
+                    create_map(gs, map_data, map_width, map_height);
+                    free(map_data);
+                    break;
+                }
             }
 
             memset(gs->feed, ' ', feed_size);
@@ -367,9 +444,11 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 player->path = strdup(String_val(Field(player_info, 3)));
                 player->exec = malloc(sizeof(exec_context));
                 player->pager_channel = 0;
-                player->pager_msgs = array_list.create(10);
-                player->pre_death_events = array_list.create(10);
-                player->post_death_events = array_list.create(10);
+                player->pager_msgs = array_list.create(4);
+                player->pre_death_events = array_list.create(4);
+                player->post_death_events = array_list.create(4);
+                player->start_turn_events = array_list.create(4);
+                player->end_turn_events = array_list.create(4);
                 copy_resource_registry(&default_resource_registry, &player->resources);
                 player->extra_files = array_list.create(Int_val(Field(player_info, 4)));
                 for(int f = 0; f < player->extra_files->size; f++) {

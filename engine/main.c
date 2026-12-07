@@ -308,26 +308,31 @@ void handle_input() {
     Players complete their turn seperately one at a time. 
     Once each player has taken a turn, a round has passed.
 */
+// TODO: Consider turn related event order
+// TODO: trg should support inital turn related events, an example could be one which gives players some mana at the start of the turn?
 void play_round_default() {
     const int entity_count = _gs->entities->count;
     for(int i = 0; i < entity_count; i++) {
         handle_input();
         entity_t* entity = get_entity(_gs->entities, i);
-        int finished_events = update_events(entity, _gs->events);
         
-        if (finished_events || _gs->feed_change) { print_board(); wait(1); }
+        if (update_events(entity, _gs->start_turn_events) || _gs->feed_change) { print_board(); wait(1); }
 
         switch (entity->type) {
             case ENTITY_PLAYER:
                 if (entity->active) {
                     _log(DEBUG, "Turn: %s (#%i)", entity->player->name, entity->id);
+                    if (update_events(entity, entity->player->start_turn_events) || _gs->feed_change) { print_board(); wait(1); }
                     exec(entity->player->exec);
-                    set_player_steps_and_actions(entity->player);
+                    if (update_events(entity, entity->player->end_turn_events) || _gs->feed_change) { print_board(); wait(1); }
+                    set_player_steps_and_actions(entity->player); // Actions might be removed from the engine
                 }
                 break;
             default:
                 break;
         }
+
+        if (update_events(entity, _gs->end_turn_events) || _gs->feed_change) { print_board(); wait(1); }
 
         check_win_condition();
     }
@@ -379,6 +384,7 @@ void dynamic_mode() {
 
 // Mode: -x
 // Players can change directive before each of their turns
+// TODO: Support turn related events... or remove this mode
 void manual_mode() {
     while(1) {
         const int entity_count = _gs->entities->count;

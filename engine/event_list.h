@@ -62,7 +62,8 @@ typedef struct event {
 
 extern event** created_events;
 
-int create_event(event_template* template, int* args);
+event* create_event(event_template* template, int* args);
+int create_indirect_event(event_template* template, int* args);
 void add_event(event_list_t* events, event* e);
 void remove_event(event_list_t* events, int index);
 int update_events(entity_t* e, event_list_t* events);

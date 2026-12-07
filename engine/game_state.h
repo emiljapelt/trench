@@ -38,10 +38,13 @@ typedef struct game_state {
     char* feed;
     unsigned int feed_change : 1;
     int team_count;
-    event_list_t* events;
+    event_list_t* start_turn_events;
+    event_list_t* end_turn_events;
     team_state* team_states;
     unsigned int event_template_count;
     event_template* event_templates;
+    unsigned int tile_template_count;
+    tile_template* tile_templates;
     unsigned int computed_field_property_count;
     computed_field_property* computed_field_properties;
 } game_state;

@@ -1530,7 +1530,7 @@ int syscall_create_event(exec_context* c) {
     memcpy(args, &c->stack[c->sp - (template->args_size)], sizeof(int) * template->args_size);
 
     if (template_index >= 0 && template_index < _gs->event_template_count) {
-        c->stack[c->sp++] = create_event(template, args);
+        c->stack[c->sp++] = create_indirect_event(template, args);
         return 0;
     }
 
@@ -1557,7 +1557,7 @@ int syscall_register_player_event(exec_context* c) {
     e->context.entity = entity->id;
 
     // Players should have event lists related to their turns
-    add_event(_gs->events, e);
+    add_event(_gs->start_turn_events, e);
 
     c->stack[c->sp++] = 1;
     return 0;

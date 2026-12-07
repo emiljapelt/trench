@@ -40,9 +40,11 @@ player_state* copy_player_state(const player_state* ps) {
     new_player->exec = new_exec; 
     new_player->path = strdup(ps->path);
     new_player->pager_channel = ps->pager_channel;
-    new_player->pager_msgs = array_list.create(10);
-    new_player->pre_death_events = array_list.create(10);
-    new_player->post_death_events = array_list.create(10);
+    new_player->pager_msgs = array_list.create(4);
+    new_player->pre_death_events = array_list.create(4);
+    new_player->post_death_events = array_list.create(4);
+    new_player->start_turn_events = array_list.create(4);
+    new_player->end_turn_events = array_list.create(4);
     new_player->extra_files = NULL;
 
     for(int r = 0; r < RESOURCE_COUNT; r++) {
@@ -67,6 +69,18 @@ void free_player(player_state* player) {
         free(e);
     }
     array_list.free(player->post_death_events);
+
+    for(int i = 0; i < player->start_turn_events->count; i++) {
+        event* e = get_event(player->start_turn_events, i);
+        free(e);
+    }
+    array_list.free(player->start_turn_events);
+
+    for(int i = 0; i < player->end_turn_events->count; i++) {
+        event* e = get_event(player->end_turn_events, i);
+        free(e);
+    }
+    array_list.free(player->end_turn_events);
 
     if (player->extra_files) {
         for(int i = 0; i < player->extra_files->count; i++) {

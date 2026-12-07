@@ -240,14 +240,13 @@ type symbol =
 type tile_template = TT of {
     name: string;
     trm: char;
-    foreground: (int*int*int);
-    transparent_foreground: bool;
-    background: (int*int*int);
-    transparent_background: bool;
-    properties: string list;
-    transparent_properties: bool;
+    foreground: (int*int*int) option;
+    background: (int*int*int) option;
+    properties: string list option;
     symbol_modifier: int;
     symbol: symbol;
+    enter_event: string option;
+    exit_event: string option;
 }
 
 type exec_mode =
@@ -301,6 +300,7 @@ type game_setup = GS of {
     feed_width: int;
     feed: bool;
     event_templates: event_template list;
+    tile_templates: tile_template list;
 }
 
 (* Model in TRG load objects *)

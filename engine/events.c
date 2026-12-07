@@ -116,7 +116,7 @@ int mana_drain(entity_t* entity, void* data) {
     return 0;
 }
 
-int tree_grow(entity_t* entity, void* data) {
+/*int tree_grow(entity_t* entity, void* data) {
 
     switch (entity->type) {
         case ENTITY_PLAYER: {
@@ -135,7 +135,7 @@ int tree_grow(entity_t* entity, void* data) {
     }
     
     return 0;
-}
+}*/
 
 int ocean_drowning(entity_t* entity, void* data) {
 
@@ -231,7 +231,7 @@ const events_namespace events = {
     //.ice_block_melt = &ice_block_melt,
     .projection_upkeep = &projection_upkeep,
     .mana_drain = &mana_drain,
-    .tree_grow = &tree_grow,
+    .tree_grow = NULL,
     .ocean_drowning = &ocean_drowning,
     //.bear_trap_trigger = &bear_trap_trigger,
     //.bear_trap_escape = &bear_trap_escape,

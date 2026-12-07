@@ -128,6 +128,9 @@ void move_entity_to_location(entity_t* e, location loc) {
         case VOID_LOCATION: break;
         case FIELD_LOCATION: { 
             field_state* field = curr.field;
+            _log(DEBUG, "tiles: %i", field->tiles->count);
+            if (field->tiles->count > 0)
+                update_events(e, ((tile*)array_list.get(field->tiles, field->tiles->count-1))->exit_events);
             update_events(e, field->exit_events);
             remove_entity(field->entities, e->id);
             break;
@@ -150,6 +153,8 @@ void move_entity_to_location(entity_t* e, location loc) {
         case FIELD_LOCATION: {
             field_state* field = location_field(loc);
             add_entity(field->entities, e);
+            if (field->tiles->count > 0)
+                update_events(e, ((tile*)array_list.get(field->tiles, field->tiles->count-1))->enter_events);
             update_events(e, field->enter_events);
             break;
         }

@@ -15,25 +15,9 @@ int* stateless_stack;
 unsigned int created_events_size = 8;
 event** created_events = NULL;
 
-int create_event(event_template* template, int* args) {
-    if (created_events == NULL) {
-        created_events = malloc(sizeof(event*) * created_events_size);
-        memset(created_events, 0, sizeof(event*) * created_events_size);
-    }
+event* create_event(event_template* template, int* args) {
     
-    int slot = 0;
-    while (slot < created_events_size) {
-        if (created_events[slot] == NULL) break;
-        slot++;
-    }
-
-    if (slot == created_events_size) {
-        created_events_size *= 2;
-        created_events = realloc(created_events, sizeof(event*) * created_events_size);
-    }
-
     event* e = malloc(sizeof(event));
-    created_events[slot] = e;
     
     e->cancelled = 0;
     e->template = template;
@@ -70,6 +54,28 @@ int create_event(event_template* template, int* args) {
     e->exec->type = EVENT_CONTEXT;
     e->context.type = NO_EVENT_CONTEXT;
 
+    return e;
+}
+
+int create_indirect_event(event_template* template, int* args) {
+    if (created_events == NULL) {
+        created_events = malloc(sizeof(event*) * created_events_size);
+        memset(created_events, 0, sizeof(event*) * created_events_size);
+    }
+    
+    int slot = 0;
+    while (slot < created_events_size) {
+        if (created_events[slot] == NULL) break;
+        slot++;
+    }
+
+    if (slot == created_events_size) {
+        created_events_size *= 2;
+        created_events = realloc(created_events, sizeof(event*) * created_events_size);
+    }
+
+    created_events[slot] = create_event(template, args);
+
     return slot;
 }
 
@@ -95,7 +101,7 @@ int update_events(entity_t* entity, event_list_t* events) {
             finished_count++;
         }
     }
-
+_log(DEBUG, "ran %i events", finished_count);
     for(int i = 0; i < events->count; i++) {
         event* e = get_event(events, i);
         if (e->cancelled) {

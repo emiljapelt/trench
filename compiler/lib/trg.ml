@@ -90,10 +90,9 @@ let load_int tw = match tw.value with
   | TRGInt i -> i
   | _ -> expected "an int" tw
 
-let optional_load load tw =
-  try Some(load tw) with _ -> None
-
-
+let optional_load load o = match o.value with
+  | TRGNull -> None
+  | _ -> Some(load o)
 
 let is_float tw = match tw.value with
   | TRGFloat _ -> true

@@ -3,6 +3,7 @@
 
 #include "color.h"
 #include "array_list.h"
+#include "event_list.h"
                                                      
 #define PROP_OBSTRUCTION    0b00000000000000000000000000000001
 #define PROP_PLAYER         0b00000000000000000000000000000010
@@ -54,12 +55,14 @@ typedef struct tile_template {
     color bg;
     unsigned int mod;
     symbol symbol; // NULL is transparent
-    // events
+    int enter_event;
+    int exit_event;
 } tile_template;
 
 typedef struct tile {
     tile_template* template;
-    // pointers to events, so they can be cancelled on destruction of the owning tile
+    event_list_t* enter_events;
+    event_list_t* exit_events;
 } tile;
 
 typedef array_list_t tile_stack;
@@ -76,7 +79,7 @@ color get_tile_fg(tile_stack* stack);
 color get_tile_bg(tile_stack* stack);
 unsigned int get_tile_mod(tile_stack* stack);
 
-extern const int tile_template_count;
-extern const tile_template tile_template_lookup[];
+//extern const int tile_template_count;
+//extern const tile_template tile_template_lookup[];
 
 #endif

@@ -7,6 +7,8 @@ open Resources
 open Helpers
 open Builtins
 
+(* TODO: Split into compile.ml and load.ml *)
+
 let check_path path extensions =
   try (
     if not(Sys.file_exists path) then raise_failure ("File does not exist: " ^ path)
@@ -68,21 +70,17 @@ let format_failure f = match f with
   | Failure(_,_,msg) -> msg ^ "\n"
   | _ -> "Uncaught error!"
 
-
-(* Get from game file fields entry, at some point *)
-let valid_map_chars = ['\n'; '\r'; '.'; '+'; '~'; 'T'; 'w'; 'C'; 'M';]
-
 let get_map_size map = match map with
   | EmptyMap(x,y)
   | FileMap(_,(x,y)) -> (x,y)
 
+(* TODO: Consider if trm should only exist in the compiler, and the map should be send over as indecies in the tile_templates *)
 let check_map map = match map with
   | EmptyMap (x,y) -> if x > 0 || y > 0 then map else raise_failure "Map size cannot be negative"
   | FileMap(path, _) -> 
     check_path path [".trm"] ;
     let map_string = read_file path |> String.trim in
-    if not(String.for_all (fun c -> List.mem c valid_map_chars) map_string) then raise_failure "Map contained invalid characters"
-    else match String.split_on_char '\n' map_string with
+    match String.split_on_char '\n' map_string with
     | [] | [""] -> raise_failure "Empty map file"
     | l::ls as lines -> (
       let x = String.length l in
@@ -256,15 +254,16 @@ let load_event_template (name, o) : event_template =
   ET {
     name = name;
     path = o |> entry "path" |> load_string;
-    event_type = o |> entry "type" |> load_event_type;
-    event_kind = o |> entry "kind" |> load_int;
-    arguments = o |> entry "args" |> load_event_arguments;
+    event_type = o |> entry "type" |> default (TRGString "stateless") |> load_event_type;
+    event_kind = o |> entry "kind" |> default (TRGInt 0) |> load_int;
+    arguments = o |> entry "args" |> default (TRGObject StringMap.empty) |> load_event_arguments;
   }
 
 let load_event_templates o : event_template list = mapo load_event_template o
 
 let load_symbol o = match o.value with
   | TRGInt i -> Symbol i
+  | TRGString s -> Symbol(String.get s 0 |> Char.code)
   | TRGArray _ -> Connector(o |> filter is_string |> map load_string) (* check that properties exist *)
   | _ -> expected "an int or a list of properties" o
 
@@ -279,20 +278,23 @@ let load_symbol_modifier o = match o.value with
   )
   | _ -> expected "a string" o
 
-let load_tile_template props (name, o) : tile_template = TT {
-  name = (props ; name);
-  symbol = o |> entry "symbol" |> load_symbol;
-  trm = o |> entry "trm" |> load_string |> (fun str -> String.get str 0); (* default, null *)
-  foreground = o |> entry "foreground" |> load_color; (*default, white*)
-  transparent_foreground = o |> entry "transparent_foreground" |> default (TRGBool false) |> load_bool;
-  background = o |> entry "background" |> load_color; (*default, black*)
-  transparent_background = o |> entry "transparent_background" |> default (TRGBool false) |> load_bool;
-  properties = o |> entry "properties" |> filter is_string |> map load_string |> StringSet.of_list |> StringSet.to_list; (* check props *)
-  transparent_properties = o |> entry "transparent_properties" |> default (TRGBool false) |> load_bool;
+let load_event_reference o = match o.value with
+  | TRGString event when StringMap.mem event Notes.compiler_notes.event_templates -> event
+  | _ -> expected "an event name" o
+
+let load_tile_template (name, o) : tile_template = TT {
+  name = name;
+  symbol = o |> entry "symbol" |> default (TRGInt 0) |> load_symbol;
+  trm = o |> entry "trm" |> default (TRGString "\x00") |> load_string |> (fun str -> String.get str 0); (* default, null *)
+  foreground = o |> entry "foreground" |> optional_load load_color;
+  background = o |> entry "background" |> optional_load load_color;
+  properties = o |> entry "properties" |> optional_load (filter is_string >> map load_string >> StringSet.of_list >> StringSet.to_list); (* check props *)
   symbol_modifier = o |> entry "symbol_modifier" |> load_symbol_modifier;
+  enter_event = o |> entry "enter" |> optional_load load_event_reference; (* TODO: Consider checking for arguments *)
+  exit_event = o |> entry "exit" |> optional_load load_event_reference; (* TODO: Consider checking for arguments *)
 }
 
-let load_tile_templates props o : tile_template list = mapo (load_tile_template props) o
+let load_tile_templates o : tile_template list = mapo load_tile_template o
 
 
 (* Validations are needed *)
@@ -326,7 +328,14 @@ let load_game o : game_setup =
   Notes.compiler_notes.size_limit <- o |> entry "program_size_limit" |> default (TRGInt (-1)) |> load_int;
   Notes.compiler_notes.stack_size <- o |> entry "stack_size" |> default (TRGInt 1000) |> load_int;
   
-  (*let tile_templates = o |> entry "tiles" |> default (TRGObject StringMap.empty) |> load_tile_templates properties in*)
+  let event_templates = o |> entry "events" |> load_event_templates in
+  Notes.compiler_notes.event_templates <- event_templates |> List.mapi (fun i ((ET e) as et) -> (e.name, (et, i))) |> StringMap.of_list ;
+  Notes.compiler_notes.events <- Const("event", Expr(StructureLiteral(List.mapi (fun i (ET e) -> StructureElement(Some e.name, Expr(Int i,0))) event_templates),0));
+
+  let tile_templates = o |> entry "tiles" |> default (TRGObject StringMap.empty) |> load_tile_templates in
+  Notes.compiler_notes.tile_templates <- tile_templates |> List.mapi (fun i ((TT t) as tt) -> (t.name, (tt, i))) |> StringMap.of_list ;
+  Notes.compiler_notes.tiles <- Const("tile", Expr(StructureLiteral(List.mapi (fun i (TT t) -> StructureElement(Some t.name, Expr(Int i,0))) tile_templates),0));
+
 
   GS {
     teams = o |> entry "teams" |> load_teams;
@@ -345,7 +354,8 @@ let load_game o : game_setup =
     auto_start = o |> entry "auto_start" |> default (TRGBool true) |> load_bool;
     feed_width = o |> entry "feed_width" |> default (TRGInt 16) |> load_feed_width;
     feed = o |> entry "feed" |> default (TRGBool true) |> load_bool;
-    event_templates = o |> entry "events" |> load_event_templates;
+    event_templates = event_templates;
+    tile_templates = tile_templates;
   }
 
 let parse parser lexer from str =
@@ -396,6 +406,17 @@ type compiled_event_template = {
   args_size: int;
 }
 
+type compiled_tile_template = {
+  trm: char;
+  foreground: (int*int*int) option;
+  background: (int*int*int) option;
+  properties: int option;
+  symbol_modifier: int;
+  symbol: symbol;
+  enter_event: int option;
+  exit_event: int option;
+}
+
 type compiled_game_file = {
   actions: int;
   steps: int;
@@ -421,6 +442,8 @@ type compiled_game_file = {
   event_templates: compiled_event_template array;
   computed_field_property_count: int;
   computed_field_properties: (int * int array) array;
+  tile_template_count: int;
+  tile_templates: compiled_tile_template array;
 }
 
 let empty_file = File([],0)  (* Not a good solution *)
@@ -457,10 +480,11 @@ let segment_map seqs l =
 
 let event_creation_functions () = 
   Const("create_event", Expr(StructureLiteral(
-    Notes.compiler_notes.event_templates |> List.mapi (fun index (ET e) -> 
+    Notes.compiler_notes.event_templates |> StringMap.mapi (fun name (ET e, index) -> 
       let args = List.map (fun (name,typ) -> (TE_Type typ, name)) e.arguments in
       (*let args_size = List.fold_left (fun acc (_,t) -> acc + type_size t) 0 e.arguments in*)
-      StructureElement(Some e.name, Expr(Func{ data = (TE_Type T_Int, args, Stmt(ExprStmt(Expr(ASM(TE_Type T_Int, [Instr_Place;I(index);Instr_Place;I(-55);Instr_Place;I(1);Instr_Call]),0)),0)); closure = None; cache_key = cache_key () },0)))
+      StructureElement(Some name, Expr(Func{ data = (TE_Type T_Int, args, Stmt(ExprStmt(Expr(ASM(TE_Type T_Int, [Instr_Place;I(index);Instr_Place;I(-55);Instr_Place;I(1);Instr_Call]),0)),0)); closure = None; cache_key = cache_key () },0))
+    ) |> StringMap.to_list |> List.map snd
   ),0))
 
 (* TODO: Toggle all features *)
@@ -470,7 +494,7 @@ let compile_event_template (ET e) : compiled_event_template =
   let syscalls = get_syscalls () in
   let arguments_type = TE_Tuple(e.arguments |> List.map (fun (name,typ) -> (TE_Type typ, Some name))) in
   let args = Const("arguments", Expr(ASM(arguments_type, [Instr_Place;I(-54);Instr_Place;I(0);Instr_Call]),0)) in
-  let state = {scopes = { local = None ; global = event_creation_functions () :: args :: syscalls @ builtin_types }; size = 0; labels = StringSet.empty; break = None; continue = None; ret_type = None;} in
+  let state = {scopes = { local = None ; global = event_creation_functions () :: args :: Notes.compiler_notes.tiles :: syscalls @ builtin_types }; size = 0; labels = StringSet.empty; break = None; continue = None; ret_type = None;} in
   let (state, instrs) = compile_program (Some(fix_path e.path)) state in
   let program = Instr_Declare :: I(state.size) :: instrs 
     |> Optimize.optimize_instruction_list 
@@ -482,6 +506,18 @@ let compile_event_template (ET e) : compiled_event_template =
     event_kind = e.event_kind;
     event_type = e.event_type;
     args_size = List.fold_left (fun acc (_,t) -> acc + type_size t) 0 e.arguments
+  }
+
+let compile_tile_templates (TT t) : compiled_tile_template =
+  {
+    trm = t.trm;
+    foreground = t.foreground;
+    background = t.background;
+    properties = t.properties |> Option.map (List.fold_left (fun acc p -> Int.logor acc (StringMap.find p Notes.compiler_notes.properties |> snd)) 0);
+    symbol_modifier = t.symbol_modifier;
+    symbol = t.symbol;
+    enter_event = t.enter_event |> Option.fold ~none:None ~some:(fun e -> StringMap.find_opt e Notes.compiler_notes.event_templates |> Option.map snd);
+    exit_event = t.exit_event |> Option.fold ~none:None ~some:(fun e -> StringMap.find_opt e Notes.compiler_notes.event_templates |> Option.map snd);
   }
   
 (* builtin types are hidden ... sometimes :(, try not to without redefining... *)
@@ -513,7 +549,7 @@ let compile_player team path =
   let team_size = List.length team_state.scopes.global - (system_size + shared_size + team_system_size) in
 
   let player_scope = segment_map [(show,team_size); (hide,team_system_size); (show,shared_size); (hide,system_size); (hide,syscalls_size); (show,builtin_size)] team_state.scopes.global in
-  let state = {scopes = { local = None ; global = player_scope }; size = team_state.size; labels = StringSet.empty; break = None; continue = None; ret_type = None;} in
+  let state = {scopes = { local = None ; global = Notes.compiler_notes.tiles :: Notes.compiler_notes.events :: player_scope }; size = team_state.size; labels = StringSet.empty; break = None; continue = None; ret_type = None;} in
   let (state, instrs) = compile_program (Some path) state in
   
   (* Declare per block instead? Decreases stack size, increases program size, Could remove state.size *)
@@ -566,9 +602,9 @@ let player_list teams =
 let format_game_setup (GS gs) = 
   let teams = gs.teams |> team_list |> Array.of_list in
   let players = player_list gs.teams in
-  Notes.compiler_notes.event_templates <- gs.event_templates ;
   let computed_field_properties = compile_computed_field_properties () in
   let event_templates = List.map compile_event_template gs.event_templates |> Array.of_list in
+  let tile_templates = List.map compile_tile_templates gs.tile_templates |> Array.of_list in
   {
     actions = gs.actions;
     steps = gs.steps;
@@ -594,6 +630,8 @@ let format_game_setup (GS gs) =
     event_template_count = Array.length event_templates;
     computed_field_property_count = Array.length computed_field_properties;
     computed_field_properties = computed_field_properties;
+    tile_template_count = Array.length tile_templates;
+    tile_templates = tile_templates;
   }
 
 let compile_game_file path = try (

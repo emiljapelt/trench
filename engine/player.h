@@ -27,6 +27,8 @@ typedef struct player_state {
     array_list_t* pager_msgs;
     event_list_t* pre_death_events;
     event_list_t* post_death_events;
+    event_list_t* start_turn_events;
+    event_list_t* end_turn_events;
     resource_registry resources;
     array_list_t* extra_files;
 } player_state;

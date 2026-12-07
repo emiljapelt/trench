@@ -4,6 +4,8 @@
 
 #include "color.h"
 #include "damage.h"
+#include "game_state.h"
+#include "log.h"
 
 void push_tile(tile_stack* s, tile* t) {
     array_list.add(s,t);
@@ -22,6 +24,17 @@ tile* peek_tile(tile_stack* s) {
 tile* create_tile(const tile_template* template) {
     tile* t = malloc(sizeof(tile));
     t->template = template;
+    t->enter_events = array_list.create(2);
+    t->exit_events = array_list.create(2);
+
+    if (template->enter_event >= 0) {
+        _log(DEBUG, "Created enter event!");
+        add_event(t->enter_events, create_event(&_gs->event_templates[template->enter_event], NULL));
+    }
+
+    if (template->exit_event >= 0)
+        add_event(t->exit_events, create_event(&_gs->event_templates[template->exit_event], NULL));
+
     return t;
 }
 
