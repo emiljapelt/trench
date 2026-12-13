@@ -7,6 +7,24 @@
 #include "game_state.h"
 #include "log.h"
 
+void free_tile(tile* t) {
+    int i = 0;
+    while(i < t->enter_events->count) {
+        free_event(array_list.get(t->enter_events, i));
+        i++;
+    }
+    array_list.free(t->enter_events);
+
+    i = 0;
+    while(i < t->exit_events->count) {
+        free_event(array_list.get(t->exit_events, i));
+        i++;
+    }
+    array_list.free(t->exit_events);
+
+    free(t);
+}
+
 void push_tile(tile_stack* s, tile* t) {
     array_list.add(s,t);
 }
@@ -90,7 +108,7 @@ unsigned int get_tile_mod(tile_stack* stack) {
     return 0;
 }
 
-const int tile_template_count = 3;
+/*const int tile_template_count = 3;
 const tile_template tile_template_lookup[] = 
 {
     {// Trench
@@ -135,4 +153,4 @@ const tile_template tile_template_lookup[] =
         .weaknesses = 0,
         .trm = 0,
     },
-};
+};*/

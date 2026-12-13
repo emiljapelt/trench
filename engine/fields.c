@@ -195,7 +195,7 @@ void destroy_field(field_state* field, char* death_msg) {
     while(field->tiles->count > 0) {
         tile* t = pop_tile(field->tiles);
         // clear tile events!
-        int stop = t->template->hardend;
+        int stop = t->template->hardend; // TODO: Consider if these predefined properties are a good idea
         free(t);
         if (stop) break;
     }
