@@ -3,7 +3,7 @@ open Trg
 open ToProgramRep
 open ProgramRep
 open Absyn
-open Resources
+(*open Resources*)
 open Helpers
 open Builtins
 
@@ -150,21 +150,8 @@ let load_resource_info tw = match tw.value with
   | TRGInt i -> (i, -1)
   | _ -> expected ("resource to be an int or an array of two ints") tw
 
-let load_resource r trg = 
-  (r, trg |> entry (resource_to_string r) |> default (TRGArray[TRGInt(0); TRGInt(-1)]) |> load_resource_info)
-
-let load_resources tn = [
-  load_resource R_Explosive;
-  load_resource R_Ammo;
-  load_resource R_Mana;
-  load_resource R_Sapling;
-  load_resource R_Clay;
-  load_resource R_Wood;
-  load_resource R_BearTrap;
-  load_resource R_Metal;
-] 
-|> List.map (fun f -> f tn)
-|> ResourceMap.of_list
+(* TODO: duplicate check *)
+let load_resources o = o |> map load_string |> List.mapi (fun i name -> (name, i)) |> StringMap.of_list
 
 let load_color tw = match tw.value with
   | TRGArray[TRGInt r; TRGInt g; TRGInt b] -> 
@@ -322,7 +309,10 @@ let load_game o : game_setup =
   let properties = o |> entry "properties" |> load_properties in
   let property_map = properties |> property_bit |> StringMap.of_list in
 
+  let resources = o |> entry "resources" |> load_resources in
+
   Notes.compiler_notes.properties <- property_map;
+  Notes.compiler_notes.resources <- resources;
   Notes.compiler_notes.system_library <- o |> entry "system_library" |> optional_load load_string;
   Notes.compiler_notes.shared_library <- o |> entry "library" |> optional_load load_string;
   Notes.compiler_notes.size_limit <- o |> entry "program_size_limit" |> default (TRGInt (-1)) |> load_int;
@@ -339,7 +329,7 @@ let load_game o : game_setup =
 
   GS {
     teams = o |> entry "teams" |> load_teams;
-    resources = o |> entry "resources" |> default (TRGArray[]) |> load_resources;
+    resources = ();
     actions = o |> entry "actions" |> default (TRGInt 1) |> load_int;
     steps = o |> entry "steps" |> default (TRGInt 100) |> load_int;
     mode = o |> entry "mode" |> default (TRGInt 0) |> load_mode;
@@ -428,7 +418,7 @@ type compiled_game_file = {
   team_count: int;
   teams: (string * (int*int*int) * int) array;
   exec_mode: exec_mode;
-  resources: (int * int * int) array;
+  resource_count: int;
   seed: int option;
   time_scale: float;
   settings_count: int;
@@ -615,7 +605,7 @@ let format_game_setup (GS gs) =
     team_count = Array.length teams;
     teams = teams;
     exec_mode = gs.exec_mode;
-    resources = gs.resources |> ResourceMap.bindings |> List.map (fun (name,(start,max)) -> (resource_value name, start, max)) |> Array.of_list;
+    resource_count = StringMap.cardinal Notes.compiler_notes.resources;
     seed = gs.seed;
     time_scale = gs.time_scale;
     map = gs.map;

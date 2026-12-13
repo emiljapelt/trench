@@ -47,9 +47,9 @@ player_state* copy_player_state(const player_state* ps) {
     new_player->end_turn_events = array_list.create(4);
     new_player->extra_files = NULL;
 
-    for(int r = 0; r < RESOURCE_COUNT; r++) {
-        new_player->resources.resource[r].amount = 0;
-        new_player->resources.resource[r].max = 0;
+    for(int r = 0; r < _gs->resource_count; r++) {
+        new_player->resources[r].amount = 0;
+        new_player->resources[r].max = 0; // TODO: This seems wrong??
     }
 
     return new_player;

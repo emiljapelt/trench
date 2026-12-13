@@ -1,7 +1,6 @@
 %{
 open Absyn
 open Lexing
-open Resources
 open Flags
 open Exceptions
 open Helpers
@@ -16,6 +15,10 @@ let string_to_field s = match s with
     | Some (CompoundProperty set,_) -> set
     | None -> raise_failure ("Unknown field value: "^s)
   )
+
+let string_to_resource s = match StringMap.find_opt s Notes.compiler_notes.resources with
+  | Some r -> r
+  | None -> raise_failure ("Unknown resource value: "^s)
 
 
 (*type var_name_generator = { mutable next : int }

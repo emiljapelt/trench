@@ -1,5 +1,5 @@
 open Helpers
-open Resources
+(*open Resources*)
 open ProgramRep
 
 type direction =
@@ -64,7 +64,7 @@ and expr =
     | IdentifierAccess of string
     | IndexAccess of expression * range
     | TupleAccess of expression * string
-    | Resource of resource
+    | Resource of int
     | Increment of expression * bool
     | Decrement of expression * bool
     | Binary_op of binop * expression * expression
@@ -284,7 +284,7 @@ type game_setup_part =
 
 type game_setup = GS of {
     teams: team_info list;
-    resources: (int*int) ResourceMap.t;
+    resources: unit; (* TODO: Remove? *)
     actions: int;
     steps: int;
     mode: int;

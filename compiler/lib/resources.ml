@@ -1,4 +1,4 @@
-open Exceptions
+(*open Exceptions
 
 type resource =
     | R_Explosive
@@ -46,3 +46,4 @@ module ResourceMap = Map.Make(struct
   type t = resource
   let compare r0 r1 = Stdlib.compare (resource_value r0) (resource_value r1)
 end)
+*)

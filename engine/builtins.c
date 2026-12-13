@@ -1431,12 +1431,12 @@ int syscall_kill_entity(exec_context* c) {
     if (target->type == ENTITY_PLAYER)
         update_events(target, target->player->post_death_events);
 
-    resource_registry* target_resources = NULL;
+    resource* target_resources = NULL;
 
     if (target->type == ENTITY_PLAYER) 
-        target_resources = &target->player->resources;
+        target_resources = target->player->resources;
     else if (target->type == ENTITY_VEHICLE)
-        target_resources = &target->vehicle->resources;
+        target_resources = target->vehicle->resources;
 
     if (target_resources != NULL) {
         field_state* field = location_field(target->location);
@@ -1445,13 +1445,9 @@ int syscall_kill_entity(exec_context* c) {
             field->foreground_color = WHITE;
             
             // drop resources (maybe on location instead?)
-            add_resource(&field->resources, R_Wood, target_resources->resource[R_Wood].amount);
-            add_resource(&field->resources, R_Clay, target_resources->resource[R_Clay].amount);
-            add_resource(&field->resources, R_Ammo, target_resources->resource[R_Ammo].amount);
-            add_resource(&field->resources, R_Sapling, target_resources->resource[R_Sapling].amount);
-            add_resource(&field->resources, R_BearTrap, target_resources->resource[R_BearTrap].amount);
-            add_resource(&field->resources, R_Explosive, target_resources->resource[R_Explosive].amount);
-            add_resource(&field->resources, R_Metal, target_resources->resource[R_Metal].amount);
+            // TODO: resource dropable tag?
+            for(int r = 0; r < _gs->resource_count; r++)
+                add_resource(field->resources, r, target_resources[r].amount);
         }
         
         zero_out_registry(target_resources);

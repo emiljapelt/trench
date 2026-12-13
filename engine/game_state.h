@@ -47,6 +47,7 @@ typedef struct game_state {
     tile_template* tile_templates;
     unsigned int computed_field_property_count;
     computed_field_property* computed_field_properties;
+    unsigned int resource_count;
 } game_state;
 
 extern game_state* _gs;

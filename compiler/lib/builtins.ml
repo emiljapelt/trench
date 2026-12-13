@@ -1,6 +1,6 @@
 open Absyn
 open Trg
-open Resources
+(*open Resources*)
 open ProgramRep
 open Flags
 open Helpers
@@ -118,7 +118,7 @@ let translate_builtins settings =
 
 
 
-let builtins () : builtin list = [
+(*let builtins () : builtin list = [
   {
     name = "x";
     expr = ASM(TE_Type T_Int, [Instr_Meta; I(0)]);
@@ -584,7 +584,7 @@ let generate_meta_builtin bs : builtin =
     features = ["meta"];
     themes = [];
     meta = [];
-  }
+  }*)
 
 let builtin_types = [
   Type("int", T_Int);
@@ -593,13 +593,13 @@ let builtin_types = [
   Type("field", T_Field);
 ]
   
-let generate_initial_scope () : identifier list =
-  let builtins = builtins () in
+let generate_initial_scope () : identifier list = []
+  (*let builtins = builtins () in
   let meta = generate_meta_builtin builtins in
   let builtins = (meta :: builtins) 
     |> List.filter (fun b -> themes b.themes && features b.features) in
   List.map (fun b -> Const(b.name, Expr(b.expr,0))) builtins
-  
+  *)  
 
 let get_syscalls () = [
   Const("set_color", Expr(builtin_func (T_Int) [T_Array(T_Int, 2); T_Int; T_Int] (-43), 0));

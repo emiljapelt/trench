@@ -65,7 +65,7 @@ int bomb(entity_t* entity, void* data) {
 
 int projection_upkeep(entity_t* entity, void* data) {
 
-    switch (entity->type) {
+    /*switch (entity->type) {
         case ENTITY_PLAYER: {
             player_event_args* args = (player_event_args*)data;
             if (args->player_id != entity->id) return 0;
@@ -76,7 +76,7 @@ int projection_upkeep(entity_t* entity, void* data) {
                 return 1;
             }
         }
-    }
+    }*/
     
     return 0;
 }
@@ -106,13 +106,14 @@ int projection_upkeep(entity_t* entity, void* data) {
 
 int mana_drain(entity_t* entity, void* data) {
 
+/*
     switch (entity->type) {
         case ENTITY_PLAYER: {
             spend_resource(&entity->player->resources, R_Mana, peek_resource(&entity->player->resources, R_Mana));
             return 1;
         }
     }
-    
+    */
     return 0;
 }
 

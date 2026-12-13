@@ -14,7 +14,7 @@ typedef struct vehicle_state {
     vehicle_type type : 8;
     entity_t* entity;
     entity_list_t* entities;
-    resource_registry resources;
+    resource* resources;
 } vehicle_state;
 
 typedef int (*vehicle_move_function)(vehicle_state* v, player_state* player, direction d);

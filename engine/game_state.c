@@ -91,16 +91,12 @@ void kill_player(player_state* ps, const char* reason) {
         field->foreground_color = WHITE;
         
         // drop resources (maybe on location instead?)
-        add_resource(&field->resources, R_Wood, ps->resources.resource[R_Wood].amount);
-        add_resource(&field->resources, R_Clay, ps->resources.resource[R_Clay].amount);
-        add_resource(&field->resources, R_Ammo, ps->resources.resource[R_Ammo].amount);
-        add_resource(&field->resources, R_Sapling, ps->resources.resource[R_Sapling].amount);
-        add_resource(&field->resources, R_BearTrap, ps->resources.resource[R_BearTrap].amount);
-        add_resource(&field->resources, R_Explosive, ps->resources.resource[R_Explosive].amount);
-        add_resource(&field->resources, R_Metal, ps->resources.resource[R_Metal].amount);
+        // TODO: Maybe a resource should be markable as dropable...
+        for(int r = 0; r < _gs->resource_count; r++)
+            add_resource(field->resources, r, ps->resources[r].amount);
     }
 
-    zero_out_registry(&ps->resources);
+    zero_out_registry(ps->resources);
 
     move_entity_to_location(ps->entity, VOID);
 

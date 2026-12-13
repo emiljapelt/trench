@@ -17,6 +17,7 @@ type compiler_notes = {
   mutable tile_templates : (tile_template * int) StringMap.t;
   mutable tiles : identifier;
   mutable properties : (field_prop * int) StringMap.t;
+  mutable resources : int StringMap.t  (* TODO: just id for now, initial and max value might be better handled else were? in an initialzer script? *)
 }
 
 let compiler_notes = {
@@ -29,9 +30,10 @@ let compiler_notes = {
   system_library = None;
   compilation_cache = IntMap.empty;
   
-  properties = StringMap.empty;
   event_templates = StringMap.empty;
   events = Const("", Expr(Null,0));
   tile_templates = StringMap.empty;
   tiles = Const("", Expr(Null,0));
+  properties = StringMap.empty;
+  resources = StringMap.empty;
 }

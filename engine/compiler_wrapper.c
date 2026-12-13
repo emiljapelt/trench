@@ -31,14 +31,8 @@ void create_map(game_state* gs, char* map_data, const int x, const int y) {
             .exit_events = array_list.create(5),
         };
 
-        zero_out_registry(&map[(_y * x) + _x].resources);
-        set_resource_entry(&map[(_y * x) + _x].resources, R_Wood, 0, -1);
-        set_resource_entry(&map[(_y * x) + _x].resources, R_Clay, 0, -1);
-        set_resource_entry(&map[(_y * x) + _x].resources, R_Ammo, 0, -1);
-        set_resource_entry(&map[(_y * x) + _x].resources, R_Sapling, 0, -1);
-        set_resource_entry(&map[(_y * x) + _x].resources, R_BearTrap, 0, -1);
-        set_resource_entry(&map[(_y * x) + _x].resources, R_Explosive, 0, -1);
-        set_resource_entry(&map[(_y * x) + _x].resources, R_Metal, 0, -1);
+        for(int r = 0; r < gs->resource_count; r++)
+            set_resource_entry(map[(_y * x) + _x].resources, r, 0, -1);
 
         if (map_data) {
             char c = map_data[(_y * x) + _x];
@@ -203,13 +197,11 @@ void load_settings_struct(game_rules* gr, int settings_count, value settings) {
     }
 }
 
-void setup_default_resource_registry(value resources) {
-    for(int r = 0; r < RESOURCE_COUNT; r++) {
-        value resource_info = Field(resources, r);
-        int resource = Int_val(Field(resource_info, 0));
-        if (resource < 0 || resource >= RESOURCE_COUNT) continue;
-        default_resource_registry.resource[resource].amount = Int_val(Field(resource_info, 1));
-        default_resource_registry.resource[resource].max = Int_val(Field(resource_info, 2));
+void setup_default_resource_registry(int resource_count) {
+    default_resource_registry = malloc(resource_count * sizeof(resource));
+    for(int r = 0; r < resource_count; r++) {
+        default_resource_registry[r].amount = 0;
+        default_resource_registry[r].max = -1;
     }
 }
 
@@ -295,6 +287,7 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 .tile_templates = malloc(sizeof(tile_template) * tile_template_count),
                 .computed_field_property_count = computed_field_property_count,
                 .computed_field_properties = malloc(sizeof(computed_field_property) * computed_field_property_count),
+                .resource_count = Int_val(Field(unwrapped_result, 10)),
             };
 
             for(int i = 0; i < event_template_count; i++) {
@@ -430,7 +423,7 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
             stateless_stack = malloc(sizeof(int) * gr->stack_size);
             field_properties_stack = malloc(sizeof(int) * gr->stack_size);
 
-            setup_default_resource_registry(Field(unwrapped_result, 10));
+            setup_default_resource_registry(gs->resource_count);
 
             for(int i = 0; i < player_count; i++) {
                 value player_info = Field(Field(unwrapped_result, 6),i);
@@ -449,7 +442,7 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 player->post_death_events = array_list.create(4);
                 player->start_turn_events = array_list.create(4);
                 player->end_turn_events = array_list.create(4);
-                copy_resource_registry(&default_resource_registry, &player->resources);
+                copy_resource_registry(default_resource_registry, player->resources);
                 player->extra_files = array_list.create(Int_val(Field(player_info, 4)));
                 for(int f = 0; f < player->extra_files->size; f++) {
                     array_list.add(player->extra_files, strdup(String_val(Field((Field(player_info, 5)), f))));

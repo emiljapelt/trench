@@ -2,7 +2,7 @@ open Absyn
 open ProgramRep
 open Exceptions
 (*open Field_props*)
-open Resources
+(*open Resources*)
 open Helpers
 open Flags
 
@@ -333,7 +333,7 @@ let rec compile_expr (state:compile_state) (Expr(expr, ln) as expression) : (typ
   )
   | Int i -> (T_Int, [Instr_Place ; I(i)])
   | Field f -> (T_Field, [Instr_Place ; I(field_value f)])
-  | Resource r -> (T_Resource, [Instr_Place ; I(resource_value r)])
+  | Resource r -> (T_Resource, [Instr_Place ; I r])
   | Random -> (T_Int, [Instr_Random])
   | Direction d -> (T_Dir, [Instr_Place ; I(int_of_dir d)])
   | Binary_op (op, e1, e2) -> (
