@@ -245,8 +245,15 @@ type tile_template = TT of {
     properties: string list option;
     symbol_modifier: int;
     symbol: symbol;
-    enter_event: string option;
-    exit_event: string option;
+    enter_events: string list;
+    exit_events: string list;
+}
+
+type player_events = PES of {
+    shared_start_turn: string list;
+    start_turn: string list;
+    end_turn: string list;
+    shared_end_turn: string list;
 }
 
 type exec_mode =
@@ -301,6 +308,7 @@ type game_setup = GS of {
     feed: bool;
     event_templates: event_template list;
     tile_templates: tile_template list;
+    player_events: player_events;
 }
 
 (* Model in TRG load objects *)

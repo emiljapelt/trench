@@ -265,9 +265,13 @@ let load_symbol_modifier o = match o.value with
   )
   | _ -> expected "a string" o
 
+(* TODO: Consider checking for arguments *)
 let load_event_reference o = match o.value with
   | TRGString event when StringMap.mem event Notes.compiler_notes.event_templates -> event
   | _ -> expected "an event name" o
+
+let load_event_reference_list o =
+  o |> filter is_string |> map load_event_reference
 
 let load_tile_template (name, o) : tile_template = TT {
   name = name;
@@ -277,12 +281,11 @@ let load_tile_template (name, o) : tile_template = TT {
   background = o |> entry "background" |> optional_load load_color;
   properties = o |> entry "properties" |> optional_load (filter is_string >> map load_string >> StringSet.of_list >> StringSet.to_list); (* check props *)
   symbol_modifier = o |> entry "symbol_modifier" |> load_symbol_modifier;
-  enter_event = o |> entry "enter" |> optional_load load_event_reference; (* TODO: Consider checking for arguments *)
-  exit_event = o |> entry "exit" |> optional_load load_event_reference; (* TODO: Consider checking for arguments *)
+  enter_events = o |> entry "enter" |> default (TRGArray []) |>  load_event_reference_list;
+  exit_events = o |> entry "exit" |> default (TRGArray []) |> load_event_reference_list; 
 }
 
 let load_tile_templates o : tile_template list = mapo load_tile_template o
-
 
 (* Validations are needed *)
 let load_property (name, o) = (name, match o.value with
@@ -299,6 +302,13 @@ let property_bit props =
     | CompoundProperty _ -> (i, (n,(p,0))::res)
     | _ -> (i+1, (n,(p,Int.shift_left 1 i))::res)
   ) (0,[]) props |> snd
+  
+let load_player_events o = PES {
+  shared_start_turn = o |> entry "shared_start_turn" |> default (TRGArray []) |> load_event_reference_list;
+  start_turn = o |> entry "start_turn" |> default (TRGArray []) |> load_event_reference_list;
+  end_turn = o |> entry "end_turn" |> default (TRGArray []) |> load_event_reference_list;
+  shared_end_turn = o |> entry "shared_end_turn" |> default (TRGArray []) |> load_event_reference_list;
+}
 
 let load_game o : game_setup = 
   Flags.set_auto_resize (o |> entry "auto_resize" |> default (TRGBool true) |> load_bool);
@@ -346,6 +356,7 @@ let load_game o : game_setup =
     feed = o |> entry "feed" |> default (TRGBool true) |> load_bool;
     event_templates = event_templates;
     tile_templates = tile_templates;
+    player_events = o |> entry "player_events" |> default (TRGObject StringMap.empty) |> load_player_events;
   }
 
 let parse parser lexer from str =
@@ -403,8 +414,15 @@ type compiled_tile_template = {
   properties: int option;
   symbol_modifier: int;
   symbol: symbol;
-  enter_event: int option;
-  exit_event: int option;
+  enter_events: int array * int;
+  exit_events: int array * int;
+}
+
+type compiled_player_events = {
+    shared_start_turn: int array * int;
+    shared_end_turn: int array * int;
+    start_turn: int array * int;
+    end_turn: int array * int;
 }
 
 type compiled_game_file = {
@@ -434,6 +452,7 @@ type compiled_game_file = {
   computed_field_properties: (int * int array) array;
   tile_template_count: int;
   tile_templates: compiled_tile_template array;
+  player_events: compiled_player_events; (* TODO: Consider: Is a single init script better? It can setup other events and tiles... *)
 }
 
 let empty_file = File([],0)  (* Not a good solution *)
@@ -498,6 +517,10 @@ let compile_event_template (ET e) : compiled_event_template =
     args_size = List.fold_left (fun acc (_,t) -> acc + type_size t) 0 e.arguments
   }
 
+let compile_event_reference_list l =
+  let array = l |> List.map (fun e -> StringMap.find e Notes.compiler_notes.event_templates |> snd) |> Array.of_list in
+  (array, Array.length array)
+
 let compile_tile_templates (TT t) : compiled_tile_template =
   {
     trm = t.trm;
@@ -506,8 +529,8 @@ let compile_tile_templates (TT t) : compiled_tile_template =
     properties = t.properties |> Option.map (List.fold_left (fun acc p -> Int.logor acc (StringMap.find p Notes.compiler_notes.properties |> snd)) 0);
     symbol_modifier = t.symbol_modifier;
     symbol = t.symbol;
-    enter_event = t.enter_event |> Option.fold ~none:None ~some:(fun e -> StringMap.find_opt e Notes.compiler_notes.event_templates |> Option.map snd);
-    exit_event = t.exit_event |> Option.fold ~none:None ~some:(fun e -> StringMap.find_opt e Notes.compiler_notes.event_templates |> Option.map snd);
+    enter_events = compile_event_reference_list t.enter_events;
+    exit_events = compile_event_reference_list t.exit_events;
   }
   
 (* builtin types are hidden ... sometimes :(, try not to without redefining... *)
@@ -568,6 +591,13 @@ let compile_computed_field_properties () =
     else (i, instructions_to_int_array insts)
   )
 
+let compile_player_events (PES pes) = 
+  {
+    shared_start_turn = compile_event_reference_list pes.shared_start_turn;
+    start_turn = compile_event_reference_list pes.start_turn;
+    end_turn = compile_event_reference_list pes.end_turn;
+    shared_end_turn = compile_event_reference_list pes.shared_end_turn;
+  }
 
 let game_setup_player (PI player) = 
   if (List.length player.files < 1) then raise_failure ("Player with no files: " ^ player.name)
@@ -595,6 +625,7 @@ let format_game_setup (GS gs) =
   let computed_field_properties = compile_computed_field_properties () in
   let event_templates = List.map compile_event_template gs.event_templates |> Array.of_list in
   let tile_templates = List.map compile_tile_templates gs.tile_templates |> Array.of_list in
+  
   {
     actions = gs.actions;
     steps = gs.steps;
@@ -622,6 +653,7 @@ let format_game_setup (GS gs) =
     computed_field_properties = computed_field_properties;
     tile_template_count = Array.length tile_templates;
     tile_templates = tile_templates;
+    player_events = compile_player_events gs.player_events;
   }
 
 let compile_game_file path = try (

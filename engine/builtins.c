@@ -1796,6 +1796,27 @@ int syscall_field_properties(exec_context* c) {
     return 0;
 }
 
+int syscall_place_tile(exec_context* c) {
+    int y = c->stack[--c->sp];
+    int x = c->stack[--c->sp];
+    int id = c->stack[--c->sp];
+
+    field_state* field = fields.get(x,y);
+    if (field == NULL) {
+        c->stack[c->sp++] = INSTR_OUT_OF_BOUNDS;
+        return 0;
+    }
+
+    if (id < 0 || id >= _gs->tile_template_count) {
+        c->stack[c->sp++] = INSTR_ERROR;
+        return 0;
+    }
+
+    push_tile(field->tiles, create_tile(&_gs->tile_templates[id]));
+    c->stack[c->sp++] = INSTR_SUCCESS;
+    return 1;
+}
+
 #pragma endregion
 
 
@@ -1861,6 +1882,7 @@ int handle_builtin_function(exec_context* c, builtin_func func_addr) {
         case SYSCALL_FIELD_HAS_ENEMY: return syscall_field_has_enemy(c);
         case SYSCALL_FIELD_PROPERTIES: return syscall_field_properties(c);
         case SYSCALL_GET_ID: return syscall_get_id(c);
+        case SYSCALL_PLACE_TILE: return syscall_place_tile(c);
     }
 }
 

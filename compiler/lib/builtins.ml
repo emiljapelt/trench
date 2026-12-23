@@ -621,4 +621,5 @@ let get_syscalls () = [
   Const("field_has_ally", Expr(builtin_func (T_Int) [T_Int; T_Int; T_Int] (-60), 0));
   Const("field_properties", Expr(builtin_func (T_Field) [T_Int; T_Int; T_Int] (-61), 0));
   Const("id", Expr(ASM(TE_Type T_Int, [Instr_Place;I(-62);Instr_Place;I(0);Instr_Call]), 0));
+  Const("place_tile", Expr(builtin_func (T_Int) [T_Int; T_Int; T_Int] (-63), 0));
 ]

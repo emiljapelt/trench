@@ -80,6 +80,7 @@ typedef enum {
     SYSCALL_FIELD_HAS_ALLY = -60,
     SYSCALL_FIELD_PROPERTIES = -61,
     SYSCALL_GET_ID = -62,
+    SYSCALL_PLACE_TILE = -63,
 } builtin_func;
 
 int handle_builtin_function(exec_context* c, builtin_func func_addr);

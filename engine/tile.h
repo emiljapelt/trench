@@ -55,8 +55,10 @@ typedef struct tile_template {
     color bg;
     unsigned int mod;
     symbol symbol; // NULL is transparent
-    int enter_event;
-    int exit_event;
+    int enter_event_count;
+    int* enter_events;
+    int exit_event_count;
+    int* exit_events;
 } tile_template;
 
 typedef struct tile {

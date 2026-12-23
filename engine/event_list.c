@@ -102,6 +102,7 @@ int update_events(entity_t* entity, event_list_t* events) {
         }
     }
 _log(DEBUG, "ran %i events", finished_count);
+// TODO: Fix crash here, seems to happen when removing an event from a list of 1 event
     for(int i = 0; i < events->count; i++) {
         event* e = get_event(events, i);
         if (e->cancelled) {

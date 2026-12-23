@@ -27,6 +27,16 @@ typedef struct computed_field_property {
     directive_info program;
 } computed_field_property;
 
+typedef struct sized_int_array {
+    int size;
+    int* data;
+} sized_int_array;
+
+typedef struct player_events_t {
+    sized_int_array start_turn;
+    sized_int_array end_turn;
+} player_events_t;
+
 typedef struct game_state {
     unsigned int round;
     unsigned int latest_print;
@@ -48,6 +58,7 @@ typedef struct game_state {
     unsigned int computed_field_property_count;
     computed_field_property* computed_field_properties;
     unsigned int resource_count;
+    player_events_t player_events;
 } game_state;
 
 extern game_state* _gs;

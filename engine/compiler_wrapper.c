@@ -29,6 +29,7 @@ void create_map(game_state* gs, char* map_data, const int x, const int y) {
             .entities = array_list.create(10),
             .enter_events = array_list.create(5),
             .exit_events = array_list.create(5),
+            .resources = malloc(sizeof(resource) * gs->resource_count),
         };
 
         for(int r = 0; r < gs->resource_count; r++)
@@ -279,8 +280,8 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 .feed = malloc(feed_size),
                 .team_count = team_count,
                 .team_states = malloc(sizeof(team_state) * team_count),
-                .start_turn_events = array_list.create(5),
-                .end_turn_events = array_list.create(5),
+                .start_turn_events = NULL, // Loaded later
+                .end_turn_events = NULL, // Loaded later
                 .event_template_count = event_template_count,
                 .event_templates = malloc(sizeof(event_template) * event_template_count),
                 .tile_template_count = tile_template_count,
@@ -361,22 +362,41 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 }
 
                 // Events
-                if (Is_none(Field(template, 6))) 
-                    tile->enter_event = -1;
-                else
-                    tile->enter_event = Int_val(Some_val(Field(template, 6)));
+                int j = Int_val(Field(Field(template, 6), 1));
+                tile->enter_event_count = j;
+                tile->enter_events = malloc(sizeof(int) * j);
+                while(j--)
+                    tile->enter_events[j] = Int_val(Field(Field(Field(template, 6), 0), j));
 
-                if (Is_none(Field(template, 7))) 
-                    tile->exit_event = -1;
-                else
-                    tile->exit_event = Int_val(Some_val(Field(template, 7)));
-                
+                j = Int_val(Field(Field(template, 7), 1));
+                tile->exit_event_count = j;
+                tile->exit_events = malloc(sizeof(int) * j);
+                while(j--)
+                    tile->exit_events[j] = Int_val(Field(Field(Field(template, 7), 0), j));
             }
 
             for(int i = 0; i < computed_field_property_count; i++) {
                 value prop = Field(_computed_field_properties, i);
                 gs->computed_field_properties[i].value = Int_val(Field(prop, 0));
                 gs->computed_field_properties[i].program = load_directive_to_struct(Field(prop, 1), 100); /* Control size with an option? */
+            }
+
+            {
+                value _player_events = Field(unwrapped_result, 26);
+                int i = Int_val(Field(Field(_player_events, 0), 1));
+                _log(DEBUG, "<>< %i", i);
+                gs->start_turn_events = array_list.create(i);
+                while(i--) 
+                    add_event(gs->start_turn_events, create_event(&gs->event_templates[Int_val(Field(Field(Field(_player_events, 0), 0), i))], NULL));
+
+                i = Int_val(Field(Field(_player_events, 1), 1));
+                gs->end_turn_events = array_list.create(i);
+                while(i--) 
+                    add_event(gs->end_turn_events, create_event(&gs->event_templates[Int_val(Field(Field(Field(_player_events, 1), 0), i))], NULL));
+
+                // TODO: Load player start/end turn events
+                //i = Int_val(Field(Field(_player_events, 2), 1));
+                //gs.
             }
 
             // Cannot create map before tiles are loaded!
@@ -442,6 +462,7 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 player->post_death_events = array_list.create(4);
                 player->start_turn_events = array_list.create(4);
                 player->end_turn_events = array_list.create(4);
+                player->resources = malloc(sizeof(resource) * gs->resource_count);
                 copy_resource_registry(default_resource_registry, player->resources);
                 player->extra_files = array_list.create(Int_val(Field(player_info, 4)));
                 for(int f = 0; f < player->extra_files->size; f++) {
