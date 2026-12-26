@@ -248,11 +248,25 @@ let load_event_template (name, o) : event_template =
 
 let load_event_templates o : event_template list = mapo load_event_template o
 
+let load_properties_value o =
+  let props = o |> filter is_string |> map load_string in
+  match List.filter (fun name -> not(StringMap.mem name Notes.compiler_notes.properties)) props with
+  | [] -> List.fold_left (fun acc p -> Int.logor acc (StringMap.find p Notes.compiler_notes.properties |> snd)) 0 props
+  | nomatch -> expected ("a list of defined property names, but found: " ^ String.concat ", " nomatch) o
+
+let load_connector_properties_value o =
+  let props = o |> filter is_string |> map load_string in
+  let value = load_properties_value o in
+  if List.for_all (fun name -> match StringMap.find name Notes.compiler_notes.properties with
+    | (StaticProperty,_) -> true | _ -> false
+    ) props
+  then value else expected "names of static properties" o
+
 let load_symbol o = match o.value with
   | TRGInt i -> Symbol i
   | TRGString s -> Symbol(String.get s 0 |> Char.code)
-  | TRGArray _ -> Connector(o |> filter is_string |> map load_string) (* check that properties exist *)
-  | _ -> expected "an int or a list of properties" o
+  | TRGArray _ -> Connector(load_connector_properties_value o)
+  | _ -> expected "an int, a character or a list of properties" o
 
 let load_symbol_modifier o = match o.value with
   | TRGNull -> 0
@@ -279,7 +293,8 @@ let load_tile_template (name, o) : tile_template = TT {
   trm = o |> entry "trm" |> default (TRGString "\x00") |> load_string |> (fun str -> String.get str 0); (* default, null *)
   foreground = o |> entry "foreground" |> optional_load load_color;
   background = o |> entry "background" |> optional_load load_color;
-  properties = o |> entry "properties" |> optional_load (filter is_string >> map load_string >> StringSet.of_list >> StringSet.to_list); (* check props *)
+  properties = o |> entry "properties" |> default (TRGArray []) |> load_properties_value;
+  transparent_properties = o |> entry "transparent_properties" |> default (TRGBool false) |> load_bool;
   symbol_modifier = o |> entry "symbol_modifier" |> load_symbol_modifier;
   enter_events = o |> entry "enter" |> default (TRGArray []) |>  load_event_reference_list;
   exit_events = o |> entry "exit" |> default (TRGArray []) |> load_event_reference_list; 
@@ -411,7 +426,8 @@ type compiled_tile_template = {
   trm: char;
   foreground: (int*int*int) option;
   background: (int*int*int) option;
-  properties: int option;
+  properties: int;
+  transparent_properties: bool;
   symbol_modifier: int;
   symbol: symbol;
   enter_events: int array * int;
@@ -526,7 +542,8 @@ let compile_tile_templates (TT t) : compiled_tile_template =
     trm = t.trm;
     foreground = t.foreground;
     background = t.background;
-    properties = t.properties |> Option.map (List.fold_left (fun acc p -> Int.logor acc (StringMap.find p Notes.compiler_notes.properties |> snd)) 0);
+    properties = t.properties;
+    transparent_properties = t.transparent_properties;
     symbol_modifier = t.symbol_modifier;
     symbol = t.symbol;
     enter_events = compile_event_reference_list t.enter_events;

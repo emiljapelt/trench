@@ -88,7 +88,7 @@ event* get_event(event_list_t* events, int index) {
 }
 
 void remove_event(event_list_t* events, int index) {
-    array_list.remove(events, index, 0);
+    array_list.remove(events, index);
 }
 
 int update_events(entity_t* entity, event_list_t* events) {

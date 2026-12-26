@@ -320,11 +320,12 @@ void damage_field(field_state* field, damage_t d_type, player_state* player, cha
 
 // ** VISUALS
 
-static inline char line_connects(int x, int y, unsigned int props) {
+static inline char line_connects(int x, int y, int props) {
     return in_bounds(x,y) && (get_tile_properties(fields.get(x,y)->tiles) & props);
 }
 
-int connections(int x, int y, unsigned int props) {
+int connections(int x, int y, int props) {
+    _log(DEBUG, "%i vs N:%i, S:%i, E:%i, W:%i", props, get_tile_properties(fields.get(x,y-1)->tiles), get_tile_properties(fields.get(x,y+1)->tiles), get_tile_properties(fields.get(x+1,y)->tiles), get_tile_properties(fields.get(x-1,y)->tiles));
     return 
         (line_connects(x,y-1,props) << 3) | // N
         (line_connects(x+1,y,props) << 2) | // E
@@ -486,7 +487,7 @@ field_visual get_field_visual(const int x, const int y, field_state* field) {
         .mod = field->overlays & MOD_OVERLAY
             ? result.mod = field->mod
             : get_tile_mod(field->tiles),
-        .symbol = symbol_lookup[MIDDOT]
+        .symbol = symbol_lookup[MIDDOT] // TODO remove symbol_lookup
     };
 
     if (field->overlays & SYMBOL_OVERLAY) 
@@ -495,15 +496,15 @@ field_visual get_field_visual(const int x, const int y, field_state* field) {
         entity_t* e = peek_entity(field->entities);
         switch (e->type) {
             case ENTITY_PLAYER:
-                result.symbol = symbol_lookup[PERSON];
+                result.symbol = symbol_lookup[PERSON]; // TODO remove symbol_lookup
                 result.foreground_color = e->player->team ? *e->player->team->color : color_lookup[WHITE];
                 result.mod = 0;
                 break;
             case ENTITY_VEHICLE:
                 switch (e->vehicle->type) {
                     case VEHICLE_BOAT:
-                        result.foreground_color = color_lookup[WHITE];
-                        result.symbol = symbol_lookup[BOAT_VISUAL];
+                        result.foreground_color = color_lookup[WHITE]; // TODO remove color_lookup
+                        result.symbol = symbol_lookup[BOAT_VISUAL]; // TODO remove symbol_lookup
                         result.mod = 0;
                         break;
                 }
@@ -521,7 +522,7 @@ field_visual get_field_visual(const int x, const int y, field_state* field) {
                 const int* connector = result.mod == BOLD
                     ? heavy_connector_lookup
                     : connector_lookup;
-                result.symbol = symbol_lookup[connector[connections(x, y, get_tile_properties(field->tiles))]];
+                result.symbol = symbol_lookup[connector[connections(x, y, s.connector)]]; // TODO replace symbol_lookup
                 break;
         }
     }
@@ -531,11 +532,6 @@ field_visual get_field_visual(const int x, const int y, field_state* field) {
 
     return result; 
 }
-
-// **
-
-
-
 
 const fields_namespace fields = {
     .get = &get_field,

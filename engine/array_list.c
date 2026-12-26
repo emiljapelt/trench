@@ -38,15 +38,14 @@ void* get(array_list_t* list, int index) {
     return list->list[index];
 }
 
-void* remove(array_list_t* list, int index, int do_free) {
+void* remove(array_list_t* list, int index) {
     if (index < 0 || index >= list->count)
         return NULL;
 
-    if (do_free) free(list->list[index]);
+    void* removing = list->list[index];
 
-    void* to_return = do_free ? NULL : list->list[index];
-
-    memmove(list->list + index, list->list + index + 1, sizeof(void*) * (list->count - index));
+    if (index != list->count - 1)
+        memmove(list->list + index, list->list + index + 1, sizeof(void*) * (list->count - index));
 
     list->count--;
 
@@ -58,7 +57,7 @@ void* remove(array_list_t* list, int index, int do_free) {
         list->size /= 2;
     }
 
-    return to_return;
+    return removing;
 }
 
 const array_list_namespace array_list = {

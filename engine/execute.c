@@ -123,7 +123,7 @@ void exec(exec_context* c) {
 
         if (change) { 
             if (c->type == ENTITY_CONTEXT)
-                // auto_viewport_player(c->entity); TODO: visual.h?
+              auto_viewport_player(c->entity);
             print_board(); 
             wait(1); 
         }

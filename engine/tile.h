@@ -36,7 +36,7 @@ typedef struct symbol {
     symbol_type type;
     union {
         int symbol;
-        unsigned int connector;
+        int connector;
     };
 } symbol;
 

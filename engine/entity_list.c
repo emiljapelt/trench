@@ -17,7 +17,7 @@ entity_t* get_entity(entity_list_t* list, int index) {
 entity_t* remove_entity(entity_list_t* list, int id) {
     for(int i = 0; i < list->count; i++) {
         if (get_entity(list, i)->id == id) {
-            return array_list.remove(list, i, 0);
+            return array_list.remove(list, i);
         }
     }
     return NULL;
@@ -35,7 +35,7 @@ entity_t* get_entity_from_id(entity_list_t* list, int id) {
 
 entity_t* pop_entity(entity_list_t* list) {
     entity_t* result = (entity_t*) array_list.get(list, list->count-1);
-    array_list.remove(list, list->count-1, 0);
+    array_list.remove(list, list->count-1);
     return result;
 }
 

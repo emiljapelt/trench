@@ -31,7 +31,7 @@ void push_tile(tile_stack* s, tile* t) {
 
 tile* pop_tile(tile_stack* s) {
     if (s->count == 0) return NULL;
-    return array_list.remove(s, s->count - 1, 0);
+    return array_list.remove(s, s->count - 1);
 }
 
 tile* peek_tile(tile_stack* s) {
@@ -54,6 +54,7 @@ tile* create_tile(const tile_template* template) {
     return t;
 }
 
+// Something is wrong with transparent props
 unsigned int get_tile_properties(tile_stack* stack) {
     unsigned int props = 0;
     int index = stack->count - 1;

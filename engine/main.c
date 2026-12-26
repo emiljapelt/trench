@@ -55,67 +55,6 @@ void garbage_collect() {
     _gs->entities = active_entities;
 }
 
-int is_in_view(int x, int y) {
-    return 
-        (x >= _gr->viewport.x) && 
-        (x < _gr->viewport.x + _gr->viewport.width) && 
-        (y >= _gr->viewport.y) && 
-        (y < _gr->viewport.y + _gr->viewport.height);
-}
-
-void center_viewport(int x, int y) {
-    const int width = _gr->viewport.width - (_gr->feed ? _gr->feed_width : 0);
-    const int height = _gr->viewport.height;
-    _gr->viewport.x = x - (width / 2);
-    _gr->viewport.y = y - (height / 2);
-}
-
-void pan_viewport(float time, const int x, const int y) {
-    const int width = _gr->viewport.width - (_gr->feed ? _gr->feed_width : 0);
-    const int height = _gr->viewport.height;
-    int x_diff = x - (_gr->viewport.x + (width / 2));
-    int y_diff = y - (_gr->viewport.y + (height / 2));
-
-    int steps = max(abs(x_diff), abs(y_diff));
-    float time_per_step = time / steps;
-
-    while (x_diff || y_diff) {
-        int x_mod = clamp(x_diff, 1, -1);
-        int y_mod = clamp(y_diff, 1, -1);;
-
-        _gr->viewport.x += x_mod;
-        _gr->viewport.y += y_mod;
-
-        x_diff -= x_mod;
-        y_diff -= y_mod;
-
-        print_board();
-        wait(time_per_step);
-    }
-}
-
-// Deprecated?
-void pan_viewport_player(float time, player_state* ps) {
-    int x, y;
-    if (location_coords(ps->entity->location, &x, &y))
-        pan_viewport(time, x, y);
-}
-
-void auto_viewport(int x, int y) {
-    if (_gr->viewport.automatic && !is_in_view(x,y)) 
-        //center_viewport(x,y);
-        pan_viewport(0.5, x, y);
-}
-
-void auto_viewport_player(entity_t* e) {
-    if (e == NULL) return;
-    if (_gr->viewport.automatic) {
-        int x, y;
-        if (location_coords(e->location, &x, &y))
-            auto_viewport(x,y);
-    }
-}
-
 void get_new_directive(player_state* ps) {
     while(1) {
         char* path;
@@ -125,7 +64,7 @@ void get_new_directive(player_state* ps) {
         if (ps->extra_files->count) {
             int index = ps->extra_files->count - 1;
             char* next = array_list.get(ps->extra_files, index);
-            array_list.remove(ps->extra_files, index, 0);
+            array_list.remove(ps->extra_files, index);
             if (strcmp("_", next) == 0) {
                 option = '0';
             } 

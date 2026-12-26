@@ -335,19 +335,15 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 }
 
                 // Properties
-                if (Is_none(Field(template, 3))) 
-                    tile->transparent_properties = 1;
-                else {
-                    tile->transparent_properties = 0;
-                    tile->properties = Int_val(Some_val(Field(template, 3)));
-                }
+                tile->properties = Int_val(Field(template, 3));
+                tile->transparent_properties = Bool_val(Field(template, 4));
 
                 // Symbol modifier
-                tile->mod = Int_val(Field(template, 4));
+                tile->mod = Int_val(Field(template, 5));
 
                 // Symbol
                 {
-                    value symbol = Field(template, 5);
+                    value symbol = Field(template, 6);
                     switch (Tag_val(symbol)) {
                         case 0:
                             tile->symbol.symbol = Int_val(Field(symbol, 0));
@@ -362,17 +358,17 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 }
 
                 // Events
-                int j = Int_val(Field(Field(template, 6), 1));
+                int j = Int_val(Field(Field(template, 7), 1));
                 tile->enter_event_count = j;
                 tile->enter_events = malloc(sizeof(int) * j);
                 while(j--)
-                    tile->enter_events[j] = Int_val(Field(Field(Field(template, 6), 0), j));
+                    tile->enter_events[j] = Int_val(Field(Field(Field(template, 7), 0), j));
 
-                j = Int_val(Field(Field(template, 7), 1));
+                j = Int_val(Field(Field(template, 8), 1));
                 tile->exit_event_count = j;
                 tile->exit_events = malloc(sizeof(int) * j);
                 while(j--)
-                    tile->exit_events[j] = Int_val(Field(Field(Field(template, 7), 0), j));
+                    tile->exit_events[j] = Int_val(Field(Field(Field(template, 8), 0), j));
             }
 
             for(int i = 0; i < computed_field_property_count; i++) {
@@ -384,7 +380,6 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
             {
                 value _player_events = Field(unwrapped_result, 26);
                 int i = Int_val(Field(Field(_player_events, 0), 1));
-                _log(DEBUG, "<>< %i", i);
                 gs->start_turn_events = array_list.create(i);
                 while(i--) 
                     add_event(gs->start_turn_events, create_event(&gs->event_templates[Int_val(Field(Field(Field(_player_events, 0), 0), i))], NULL));

@@ -62,7 +62,7 @@ typedef union field_data {
 extern int* field_properties_stack;
 extern exec_context field_properties_exec_context;
 
-int connections(int x, int y, field_type field);
+int connections(int x, int y, int props);
 
 typedef struct field_state {
     color_predef foreground_color : 8;

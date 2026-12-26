@@ -235,14 +235,15 @@ type event_template = ET of {
 
 type symbol = 
     | Symbol of int (* UTF-8 *)
-    | Connector of string list
+    | Connector of int
 
 type tile_template = TT of {
     name: string;
     trm: char;
     foreground: (int*int*int) option;
     background: (int*int*int) option;
-    properties: string list option;
+    properties: int;
+    transparent_properties: bool;
     symbol_modifier: int;
     symbol: symbol;
     enter_events: string list;
