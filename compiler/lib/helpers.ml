@@ -71,3 +71,43 @@ let struct_field field params =
     | (vmod,ty,n)::t -> if n = field then (vmod,ty,c) else aux t (c+1)
   in
   aux params 0
+
+(* Files *)
+let check_path path extensions =
+  try (
+    if not(Sys.file_exists path) then raise_failure ("File does not exist: " ^ path)
+    else if not(extensions |> List.exists (fun ext -> String.ends_with ~suffix:ext path)) then raise_failure "Invalid file extension"
+    else ()
+  ) with
+  | ex -> raise ex
+
+
+let get_line ls l = match List.nth_opt ls (l-1) with
+  | None -> ""
+  | Some ln -> Printf.sprintf "%i | %s\n" l ln
+
+let read_file path =
+  let file = open_in path in
+  let content = really_input_string (file) (in_channel_length file) in
+  let () = close_in_noerr file in
+  content
+
+let compress_path path =
+  let rec compress parts acc =
+    match parts with
+    | [] -> List.rev acc
+    | h::t when h = "." -> compress t (acc)
+    | _::h2::t when h2 = ".." -> compress t acc
+    | h::t -> compress t (h::acc) 
+  in
+  String.concat "/" (compress (String.split_on_char '/' path) [])
+
+let total_path path =
+  if path.[0] = '.' then Sys.getcwd () ^ "/" ^ path
+  else path
+
+let complete_path base path = compress_path (if path.[0] = '.' then (String.sub base 0 ((String.rindex base '/')+1) ^ path) else path)
+
+(* If the path is relative, change it to be relative to game files directory *)
+let absolute dir file = 
+  if Filename.is_relative file then Filename.concat dir file else file

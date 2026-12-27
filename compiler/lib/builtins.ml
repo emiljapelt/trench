@@ -1,15 +1,10 @@
 open Absyn
 open Trg
-(*open Resources*)
 open ProgramRep
-open Flags
 open Helpers
 
-let themes ts =
-  List.is_empty ts || List.exists (fun t -> StringSet.mem t compile_flags.themes) ts
-
 let features fs = 
-  List.for_all (fun f -> StringSet.mem f compile_flags.features) fs
+  List.for_all (fun f -> StringSet.mem f !State.features) fs
 
 let builtin_func ret args addr =
   ASM(TE_Func(TE_Type ret, List.map (fun a -> TE_Type a) args), [Instr_Place; I(addr)])
@@ -42,7 +37,7 @@ let rec translate_meta loc meta =
         if is_null e then i
         else aux t e
     in
-    Int (aux ns Flags.compile_flags.settings)
+    Int (aux ns !State.settings)
   in
   match meta with
   | Value(n,Int i, Impl) -> (n, value (List.rev(n::loc)) i)

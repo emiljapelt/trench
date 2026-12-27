@@ -1,10 +1,7 @@
 open Absyn
 open ProgramRep
 open Exceptions
-(*open Field_props*)
-(*open Resources*)
 open Helpers
-open Flags
 
 
 
@@ -35,18 +32,18 @@ let rec can_assign target_type value_type = match target_type, value_type with
   | T_Func _, T_Null
   | T_Null, T_Func _ -> true
   | T_Array(st1,size1), T_Array(st2,size2) -> 
-    if not(compile_flags.auto_resize) 
+    if not(!State.auto_resize) 
     then size1 = size2 && type_eq st1 st2
     else type_eq st1 st2
   | T_Tuple(ts1), T_Tuple(ts2) -> 
     if List.length ts1 != List.length ts2 then false
     else List.combine ts1 ts2 |> List.for_all (fun ((st1,_),(st2,_)) -> can_assign st1 st2)
   | T_Array(a,s), T_Tuple t -> 
-    if not(compile_flags.auto_resize)
+    if not(!State.auto_resize)
     then List.length t = s && List.for_all (fun (tt,_) -> can_assign a tt) t
     else List.for_all (fun (tt,_) -> can_assign a tt) t
   | T_Tuple t, T_Array(a,s) -> 
-    if not(compile_flags.auto_resize)
+    if not(!State.auto_resize)
     then List.length t = s && List.for_all (fun (tt,_) -> can_assign tt a) t
     else List.for_all (fun (tt,_) -> can_assign tt a) t
   | T_Func(ret1,params1), T_Func(ret2,params2) -> 
@@ -278,11 +275,11 @@ let adjust_structure_size_to target_size element_size value_size =
 
 let adjust_value target_type value_type = match target_type, value_type with
   | T_Array(st1, size1), T_Array(_, size2) ->
-    if not(compile_flags.auto_resize) then [] else adjust_structure_size_to size1 (type_size st1) size2
+    if not(!State.auto_resize) then [] else adjust_structure_size_to size1 (type_size st1) size2
   | T_Array(st, size), T_Tuple t ->
-    if not(compile_flags.auto_resize) then [] else adjust_structure_size_to size (type_size st) (tuple_size t)
+    if not(!State.auto_resize) then [] else adjust_structure_size_to size (type_size st) (tuple_size t)
   | T_Tuple t, T_Array(st, size) ->
-    if not(compile_flags.auto_resize) then [] else adjust_structure_size_to (tuple_size t) (type_size st) size
+    if not(!State.auto_resize) then [] else adjust_structure_size_to (tuple_size t) (type_size st) size
   | _,_ -> [] 
 
 (*type checks?*)

@@ -7,21 +7,18 @@
    programRep
    exceptions
    absyn
-   field_props
    optimize
    tr_lexer
    tr_parser
    trg
    trg_lexer
    trg_parser
-   themes
    features
    toProgramRep
-   flags
    compile
    builtins
-   resources
    helpers
    state
+   load
  )
 )

@@ -1,5 +1,4 @@
 open Helpers
-(*open Resources*)
 open ProgramRep
 
 type direction =

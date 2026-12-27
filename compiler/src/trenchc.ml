@@ -30,8 +30,7 @@ let game_to_trg (game : Trenchclib.Compile.compiled_game_file) =
     ("players", TRGArray(Array.map (player_to_trg game.teams) game.player_info |> Array.to_list));
     ("feed", TRGBool game.feed);
     ("feed_width", TRGInt game.feed_width);
-    ("features", TRGArray(Trenchclib.Flags.compile_flags.features |> StringSet.to_list |> List.map (fun f -> TRGString f)));
-    ("themes", TRGArray(Trenchclib.Flags.compile_flags.themes |> StringSet.to_list |> List.map (fun f -> TRGString f)));
+    ("features", TRGArray(!Trenchclib.State.features |> StringSet.to_list |> List.map (fun f -> TRGString f)));
     ("properties", TRGObject(!Trenchclib.State.properties |> StringMap.map (fun (_,i) -> TRGInt i)))
   ] |> Trenchclib.Helpers.StringMap.of_list)
 
@@ -41,8 +40,7 @@ let () = match handle_cmd_line Sys.argv with
   | None -> (Printf.printf "No argument given" ; exit 1)
   | Some path -> (match Filename.extension path with
     | ".tr" -> (
-      let () = Trenchclib.Flags.set_features Trenchclib.Features.all_features in
-      let () = Trenchclib.Flags.set_themes Trenchclib.Themes.all_themes in
+      Trenchclib.State.features := Trenchclib.Features.all_features;
       match Trenchclib.Compile.compile_player_file path "" with
       | Ok p -> Array.iter (Printf.printf "%i ") p
       | Error msg -> (Printf.printf "%s\n" msg ; exit 1)

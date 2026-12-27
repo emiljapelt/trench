@@ -16,3 +16,11 @@ let tile_templates : (tile_template * int) StringMap.t ref = ref StringMap.empty
 let tiles : identifier ref = ref(Const("", Expr(Null,0)))
 let properties : (field_prop * int) StringMap.t ref = ref StringMap.empty
 let resources : int StringMap.t ref = ref StringMap.empty
+let features = ref StringSet.empty
+let auto_resize = ref true
+let map_width = ref (-1)
+let map_height = ref (-1)
+
+(* TODO: I think this is not needed, so remove it *)
+open Trg
+let settings : trg_wrapper ref = ref { value = TRGObject StringMap.empty ; path = [] };

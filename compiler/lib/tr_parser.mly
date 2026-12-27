@@ -1,7 +1,6 @@
 %{
 open Absyn
 open Lexing
-open Flags
 open Exceptions
 open Helpers
 
@@ -19,7 +18,6 @@ let string_to_resource s = match StringMap.find_opt s !State.resources with
   | Some r -> r
   | None -> raise_failure ("Unknown resource value: "^s)
 
-
 (*type var_name_generator = { mutable next : int }
 let vg = ( {next = 0;} )
 let new_var () =
@@ -27,13 +25,8 @@ let new_var () =
   let () = vg.next <- vg.next+1 in
   Int.to_string number*)
 
-(*let themes ts =
-  if List.is_empty ts || List.exists (fun t -> StringSet.mem t compile_flags.themes) ts 
-  then ()
-  else raise_failure ("Attempt to access a feature of an inactive theme: " ^ (String.concat ", " ts))*)
-
 let features fs = 
-  if List.for_all (fun f -> StringSet.mem f compile_flags.features) fs
+  if List.for_all (fun f -> StringSet.mem f !State.features) fs
   then ()
   else raise_failure ("Attempt to access an inactive feature: " ^ (String.concat ", " fs))
 
