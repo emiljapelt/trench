@@ -46,7 +46,7 @@ let complete_path base path = compress_path (if path.[0] = '.' then (String.sub 
 
 (* If the path is relative, change it to be relative to game files directory *)
 let fix_path file = 
-  if (Filename.is_relative file) then Filename.concat Notes.compiler_notes.dir file
+  if (Filename.is_relative file) then Filename.concat !State.dir file
   else file
 
 let format_failure f = match f with
@@ -204,8 +204,8 @@ let load_teams tw =
     | TRGArray _ -> tw |> mapi load_team
     | _ -> expected "an array of team definitions" tw
   in
-  Notes.compiler_notes.team_system_libraries <- StringMap.of_list (List.map (fun (TI team) -> (team.name, team.system_library)) teams); 
-  Notes.compiler_notes.team_libraries <- StringMap.of_list (List.map (fun (TI team) -> (team.name, team.library)) teams); 
+  State.team_system_libraries := StringMap.of_list (List.map (fun (TI team) -> (team.name, team.system_library)) teams); 
+  State.team_libraries := StringMap.of_list (List.map (fun (TI team) -> (team.name, team.library)) teams); 
   teams
 
 let load_settings t =
@@ -250,14 +250,14 @@ let load_event_templates o : event_template list = mapo load_event_template o
 
 let load_properties_value o =
   let props = o |> filter is_string |> map load_string in
-  match List.filter (fun name -> not(StringMap.mem name Notes.compiler_notes.properties)) props with
-  | [] -> List.fold_left (fun acc p -> Int.logor acc (StringMap.find p Notes.compiler_notes.properties |> snd)) 0 props
+  match List.filter (fun name -> not(StringMap.mem name !State.properties)) props with
+  | [] -> List.fold_left (fun acc p -> Int.logor acc (StringMap.find p !State.properties |> snd)) 0 props
   | nomatch -> expected ("a list of defined property names, but found: " ^ String.concat ", " nomatch) o
 
 let load_connector_properties_value o =
   let props = o |> filter is_string |> map load_string in
   let value = load_properties_value o in
-  if List.for_all (fun name -> match StringMap.find name Notes.compiler_notes.properties with
+  if List.for_all (fun name -> match StringMap.find name !State.properties with
     | (StaticProperty,_) -> true | _ -> false
     ) props
   then value else expected "names of static properties" o
@@ -281,7 +281,7 @@ let load_symbol_modifier o = match o.value with
 
 (* TODO: Consider checking for arguments *)
 let load_event_reference o = match o.value with
-  | TRGString event when StringMap.mem event Notes.compiler_notes.event_templates -> event
+  | TRGString event when StringMap.mem event !State.event_templates -> event
   | _ -> expected "an event name" o
 
 let load_event_reference_list o =
@@ -336,20 +336,20 @@ let load_game o : game_setup =
 
   let resources = o |> entry "resources" |> load_resources in
 
-  Notes.compiler_notes.properties <- property_map;
-  Notes.compiler_notes.resources <- resources;
-  Notes.compiler_notes.system_library <- o |> entry "system_library" |> optional_load load_string;
-  Notes.compiler_notes.shared_library <- o |> entry "library" |> optional_load load_string;
-  Notes.compiler_notes.size_limit <- o |> entry "program_size_limit" |> default (TRGInt (-1)) |> load_int;
-  Notes.compiler_notes.stack_size <- o |> entry "stack_size" |> default (TRGInt 1000) |> load_int;
+  State.properties := property_map;
+  State.resources := resources;
+  State.system_library := o |> entry "system_library" |> optional_load load_string;
+  State.shared_library := o |> entry "library" |> optional_load load_string;
+  State.size_limit := o |> entry "program_size_limit" |> default (TRGInt (-1)) |> load_int;
+  State.stack_size := o |> entry "stack_size" |> default (TRGInt 1000) |> load_int;
   
   let event_templates = o |> entry "events" |> load_event_templates in
-  Notes.compiler_notes.event_templates <- event_templates |> List.mapi (fun i ((ET e) as et) -> (e.name, (et, i))) |> StringMap.of_list ;
-  Notes.compiler_notes.events <- Const("event", Expr(StructureLiteral(List.mapi (fun i (ET e) -> StructureElement(Some e.name, Expr(Int i,0))) event_templates),0));
+  State.event_templates := event_templates |> List.mapi (fun i ((ET e) as et) -> (e.name, (et, i))) |> StringMap.of_list ;
+  State.events := Const("event", Expr(StructureLiteral(List.mapi (fun i (ET e) -> StructureElement(Some e.name, Expr(Int i,0))) event_templates),0));
 
   let tile_templates = o |> entry "tiles" |> default (TRGObject StringMap.empty) |> load_tile_templates in
-  Notes.compiler_notes.tile_templates <- tile_templates |> List.mapi (fun i ((TT t) as tt) -> (t.name, (tt, i))) |> StringMap.of_list ;
-  Notes.compiler_notes.tiles <- Const("tile", Expr(StructureLiteral(List.mapi (fun i (TT t) -> StructureElement(Some t.name, Expr(Int i,0))) tile_templates),0));
+  State.tile_templates := tile_templates |> List.mapi (fun i ((TT t) as tt) -> (t.name, (tt, i))) |> StringMap.of_list ;
+  State.tiles := Const("tile", Expr(StructureLiteral(List.mapi (fun i (TT t) -> StructureElement(Some t.name, Expr(Int i,0))) tile_templates),0));
 
 
   GS {
@@ -400,7 +400,7 @@ let parse_file parser lexer path =
   (*| _ -> raise (Failure(Some path, None, "Parser error"))*)
 
 let instructions_to_int_array program = 
-  let size_limit = Notes.compiler_notes.size_limit in
+  let size_limit = !State.size_limit in
   let program = program_to_int_list program in
   if size_limit > 0 && List.length program - 1 > size_limit then raise_failure ("Program too large: " ^ string_of_int size_limit ^ " < " ^ string_of_int (List.length program - 1))
   else List.length program :: program |> Array.of_list
@@ -505,7 +505,7 @@ let segment_map seqs l =
 
 let event_creation_functions () = 
   Const("create_event", Expr(StructureLiteral(
-    Notes.compiler_notes.event_templates |> StringMap.mapi (fun name (ET e, index) -> 
+    !State.event_templates |> StringMap.mapi (fun name (ET e, index) -> 
       let args = List.map (fun (name,typ) -> (TE_Type typ, name)) e.arguments in
       (*let args_size = List.fold_left (fun acc (_,t) -> acc + type_size t) 0 e.arguments in*)
       StructureElement(Some name, Expr(Func{ data = (TE_Type T_Int, args, Stmt(ExprStmt(Expr(ASM(TE_Type T_Int, [Instr_Place;I(index);Instr_Place;I(-55);Instr_Place;I(1);Instr_Call]),0)),0)); closure = None; cache_key = cache_key () },0))
@@ -515,11 +515,11 @@ let event_creation_functions () =
 (* TODO: Toggle all features *)
 (* TODO: Include some info on available events, in a struct, saved in compiler notes *)
 let compile_event_template (ET e) : compiled_event_template =
-  Notes.compiler_notes.compilation_cache <- IntMap.empty;
+  State.compilation_cache := IntMap.empty;
   let syscalls = get_syscalls () in
   let arguments_type = TE_Tuple(e.arguments |> List.map (fun (name,typ) -> (TE_Type typ, Some name))) in
   let args = Const("arguments", Expr(ASM(arguments_type, [Instr_Place;I(-54);Instr_Place;I(0);Instr_Call]),0)) in
-  let state = {scopes = { local = None ; global = event_creation_functions () :: args :: Notes.compiler_notes.tiles :: syscalls @ builtin_types }; size = 0; labels = StringSet.empty; break = None; continue = None; ret_type = None;} in
+  let state = {scopes = { local = None ; global = event_creation_functions () :: args :: !State.tiles :: syscalls @ builtin_types }; size = 0; labels = StringSet.empty; break = None; continue = None; ret_type = None;} in
   let (state, instrs) = compile_program (Some(fix_path e.path)) state in
   let program = Instr_Declare :: I(state.size) :: instrs 
     |> Optimize.optimize_instruction_list 
@@ -534,7 +534,7 @@ let compile_event_template (ET e) : compiled_event_template =
   }
 
 let compile_event_reference_list l =
-  let array = l |> List.map (fun e -> StringMap.find e Notes.compiler_notes.event_templates |> snd) |> Array.of_list in
+  let array = l |> List.map (fun e -> StringMap.find e !State.event_templates |> snd) |> Array.of_list in
   (array, Array.length array)
 
 let compile_tile_templates (TT t) : compiled_tile_template =
@@ -552,21 +552,21 @@ let compile_tile_templates (TT t) : compiled_tile_template =
   
 (* builtin types are hidden ... sometimes :(, try not to without redefining... *)
 let compile_player team path =
-  Notes.compiler_notes.compilation_cache <- IntMap.empty;
+  State.compilation_cache := IntMap.empty;
   let hide = remove_identifier_name in
   let show = identity in
   let syscalls = get_syscalls () in
-  let team_sys_lib = StringMap.find_opt team Notes.compiler_notes.team_system_libraries |> Option.join in
-  let team_lib = StringMap.find_opt team Notes.compiler_notes.team_libraries |> Option.join in
+  let team_sys_lib = StringMap.find_opt team !State.team_system_libraries |> Option.join in
+  let team_lib = StringMap.find_opt team !State.team_libraries |> Option.join in
 
   let init_state = {scopes = { local = None ; global = event_creation_functions () :: syscalls @ builtin_types }; size = 0; labels = StringSet.empty; break = None; continue = None; ret_type = None;} in
   let builtin_size = List.length builtin_types in
   let syscalls_size = List.length syscalls in
 
-  let (system_state, system_instrs) = compile_program Notes.compiler_notes.system_library init_state in
+  let (system_state, system_instrs) = compile_program !State.system_library init_state in
   let system_size = List.length system_state.scopes.global - (syscalls_size + builtin_size) in
 
-  let (shared_state, shared_instrs) = compile_program Notes.compiler_notes.shared_library system_state in
+  let (shared_state, shared_instrs) = compile_program !State.shared_library system_state in
   let shared_size = List.length shared_state.scopes.global - (system_size) in
 
   let (team_system_state, team_system_instrs) = compile_program team_sys_lib shared_state in
@@ -579,7 +579,7 @@ let compile_player team path =
   let team_size = List.length team_state.scopes.global - (system_size + shared_size + team_system_size) in
 
   let player_scope = segment_map [(show,team_size); (hide,team_system_size); (show,shared_size); (hide,system_size); (hide,syscalls_size); (show,builtin_size)] team_state.scopes.global in
-  let state = {scopes = { local = None ; global = Notes.compiler_notes.tiles :: Notes.compiler_notes.events :: player_scope }; size = team_state.size; labels = StringSet.empty; break = None; continue = None; ret_type = None;} in
+  let state = {scopes = { local = None ; global = !State.tiles :: !State.events :: player_scope }; size = team_state.size; labels = StringSet.empty; break = None; continue = None; ret_type = None;} in
   let (state, instrs) = compile_program (Some path) state in
   
   (* Declare per block instead? Decreases stack size, increases program size, Could remove state.size *)
@@ -595,7 +595,7 @@ let compile_player_file path team = try (
 | Failure _ as f -> Error(format_failure f)
 
 let compile_computed_field_properties () = 
-  let computed_field_properties = Notes.compiler_notes.properties |> StringMap.filter_map (fun _ (p,i) -> match p with
+  let computed_field_properties = !State.properties |> StringMap.filter_map (fun _ (p,i) -> match p with
     | ComputedProperty expr -> Some(expr, i)
     | _ -> None
   ) |> StringMap.to_list |> Array.of_list
@@ -653,7 +653,7 @@ let format_game_setup (GS gs) =
     team_count = Array.length teams;
     teams = teams;
     exec_mode = gs.exec_mode;
-    resource_count = StringMap.cardinal Notes.compiler_notes.resources;
+    resource_count = StringMap.cardinal !State.resources;
     seed = gs.seed;
     time_scale = gs.time_scale;
     map = gs.map;
@@ -676,7 +676,7 @@ let format_game_setup (GS gs) =
 let compile_game_file path = try (
   check_path path [".trg"];
   let game_file_dir = Filename.dirname path in
-  Notes.compiler_notes.dir <- game_file_dir;
+  State.dir := game_file_dir;
   parse_file Trg_parser.main Trg_lexer.start path
   |> wrap
   |> load_game 

@@ -128,7 +128,7 @@ let rec is_constant state (Expr(expr, _)) = match expr with
 
 let is_true i = i > 0
 
-let field_value = StringSet.to_list >> List.map (fun s -> StringMap.find s Notes.compiler_notes.properties) >> List.map snd >> List.fold_left (+) 0
+let field_value = StringSet.to_list >> List.map (fun s -> StringMap.find s !State.properties) >> List.map snd >> List.fold_left (+) 0
 
 let constantify expr = match expr with
   | Expr(e,ln) -> (match e with
@@ -406,7 +406,7 @@ let rec compile_expr (state:compile_state) (Expr(expr, ln) as expression) : (typ
     let (t, instrs) = compile_expr state e in 
     match op, t with 
       | Negate, T_Int -> (T_Int, instrs @ [Instr_Not])
-      | Negate, T_Field -> (T_Field, [Instr_Place ; I((Int.shift_left 1 (StringMap.cardinal Notes.compiler_notes.properties)) - 1)] @ instrs @ [Instr_BinNot ; Instr_BinAnd])
+      | Negate, T_Field -> (T_Field, [Instr_Place ; I((Int.shift_left 1 (StringMap.cardinal !State.properties)) - 1)] @ instrs @ [Instr_BinNot ; Instr_BinAnd])
       | _ -> raise_failure "Unknown unary operation"
   )
   (* true = pre *)
@@ -426,7 +426,7 @@ let rec compile_expr (state:compile_state) (Expr(expr, ln) as expression) : (typ
     | StorageStack loc -> (loc.typ, loc.instrs @ [Instr_Copy ; loc.load ; I(type_size loc.typ) ; Instr_Swap ; Instr_Copy ; loc.load ; I(type_size loc.typ) ; Instr_Place ; I(1) ; Instr_Sub ; Instr_Swap ; loc.store ; I(type_size loc.typ)])
     | ComputeStack _ -> raise_failure "Could not decrement"
   )
-  | Func f -> (match IntMap.find_opt f.cache_key Notes.compiler_notes.compilation_cache with
+  | Func f -> (match IntMap.find_opt f.cache_key !State.compilation_cache with
     | Some v -> (Printf.printf "Hit!\n" ; v)
     | None ->
       let (ret,args,body) = f.data in
@@ -437,7 +437,7 @@ let rec compile_expr (state:compile_state) (Expr(expr, ln) as expression) : (typ
       let ret = eval_type_expr state ret in
       let args = List.map (fun (t,n) -> (eval_type_expr state t, n)) args in
       let typ = T_Func(ret, List.map fst args) in
-      Notes.compiler_notes.compilation_cache <- IntMap.add f.cache_key (typ, [Instr_Place ; LabelRef _start]) Notes.compiler_notes.compilation_cache;
+      State.compilation_cache := IntMap.add f.cache_key (typ, [Instr_Place ; LabelRef _start]) !State.compilation_cache;
       let func_scope = { state.scopes with local = Some(List.fold_left (fun acc (t,n) -> Var(t,n)::acc) [Const("this", expression)] args) } in
       let new_state = {
         scopes = func_scope;  

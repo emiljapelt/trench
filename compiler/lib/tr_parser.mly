@@ -4,19 +4,18 @@ open Lexing
 open Flags
 open Exceptions
 open Helpers
-open Notes
 
 let string_to_field s = match s with
   | "empty" -> StringSet.empty
-  | "all" -> StringSet.of_list(Notes.compiler_notes.properties |> StringMap.bindings |> List.map fst)
-  | _ -> (match StringMap.find_opt s Notes.compiler_notes.properties with
+  | "all" -> StringSet.of_list(!State.properties |> StringMap.bindings |> List.map fst)
+  | _ -> (match StringMap.find_opt s !State.properties with
     | Some (StaticProperty,_)
     | Some (ComputedProperty _,_) -> StringSet.singleton s
     | Some (CompoundProperty set,_) -> set
     | None -> raise_failure ("Unknown field value: "^s)
   )
 
-let string_to_resource s = match StringMap.find_opt s Notes.compiler_notes.resources with
+let string_to_resource s = match StringMap.find_opt s !State.resources with
   | Some r -> r
   | None -> raise_failure ("Unknown resource value: "^s)
 
