@@ -85,15 +85,26 @@ void kill_player(player_state* ps, const char* reason) {
 
     update_events(ps->entity, ps->post_death_events);
 
+    resource* resource_drop = NULL;
+    switch (ps->entity->location.type) {
+        case FIELD_LOCATION:
+            resource_drop = ps->entity->location.field->resources;
+            break;
+
+        case VEHICLE_LOCATION:
+            resource_drop = ps->entity->location.vehicle->resources;
+            break;
+    }
+
+    if (resource_drop != NULL)
+        for(int r = 0; r < _gs->resource_count; r++)
+            if (_gs->resource_info[r].dropable)
+                add_resource(resource_drop, r, ps->resources[r].amount);
+
     field_state* field = location_field(ps->entity->location);
     if (field != NULL) {
         field->symbol = COFFIN;
         field->foreground_color = WHITE;
-        
-        // drop resources (maybe on location instead?)
-        // TODO: Maybe a resource should be markable as dropable...
-        for(int r = 0; r < _gs->resource_count; r++)
-            add_resource(field->resources, r, ps->resources[r].amount);
     }
 
     zero_out_registry(ps->resources);

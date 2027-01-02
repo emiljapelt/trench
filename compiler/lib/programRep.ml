@@ -37,7 +37,6 @@ type instruction =
   | Instr_StoreGlobal
   | Instr_LoadLocal
   | Instr_StoreLocal
-  | Instr_Meta
   | Instr_Bits
   | Instr_TCall
 
@@ -77,9 +76,8 @@ let instruction_to_int label_map instr = match instr with
     | Instr_StoreGlobal ->  Some 30
     | Instr_LoadLocal ->    Some 31
     | Instr_StoreLocal ->   Some 32
-    | Instr_Meta ->         Some 33
-    | Instr_Bits ->         Some 34
-    | Instr_TCall ->        Some 35
+    | Instr_Bits ->         Some 33
+    | Instr_TCall ->        Some 34
 
 let string_to_instruction str = match str with
     | "add" ->  Instr_Add
@@ -112,7 +110,6 @@ let string_to_instruction str = match str with
     | "sg" ->  Instr_StoreGlobal
     | "ll" ->  Instr_LoadLocal
     | "sl" ->  Instr_StoreLocal
-    | "meta" ->  Instr_Meta
     | "bits" ->  Instr_Bits
     | "tcall" ->  Instr_TCall
     | _ -> LabelRef str

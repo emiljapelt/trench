@@ -2,7 +2,7 @@
 
 #include "game_state.h"
 #include "game_rules.h"
-#include "builtins.h"
+#include "syscall.h"
 #include "util.h"
 #include "fields.h"
 

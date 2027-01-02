@@ -1,6 +1,8 @@
 open Helpers
 open ProgramRep
 
+(* TODO: Split *)
+
 type direction =
     | North
     | East
@@ -270,28 +272,15 @@ type string_set_part =
     | Remove of string
     | All
 
-type game_setup_part =
-    | Team of team_info
-    | Resources of (string * (int * int)) list
-    | Themes of StringSet.t
-    | Features of StringSet.t
-    | Actions of int
-    | Steps of int
-    | Mode of int
-    | Nuke of int
-    | ExecMode of exec_mode
-    | Seed of int option
-    | TimeScale of float
-    | Map of map
-    | SettingOverwrites of setting list
-    | Debug of bool
-    | Viewport of int * int
-    | AutoStart of bool
-    | AutoResize of bool
+type resource_info = RI of {
+    initial: int;
+    maximum: int;
+    dropable: bool;
+}
 
 type game_setup = GS of {
     teams: team_info list;
-    resources: unit; (* TODO: Remove? *)
+    resources: resource_info array;
     actions: int;
     steps: int;
     mode: int;
@@ -300,7 +289,6 @@ type game_setup = GS of {
     seed: int option;
     time_scale: float;
     map: map;
-    setting_overwrites: setting list;
     debug: bool;
     viewport: int * int;
     auto_start: bool;

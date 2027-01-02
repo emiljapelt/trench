@@ -1,0 +1,44 @@
+#ifndef SYSCALL_H
+#define SYSCALL_H
+
+#include "player.h"
+
+typedef enum {
+    INSTR_SUCCESS = 1,
+    // -----
+    INSTR_ERROR = 0,
+    INSTR_MISSING_RESOURCE = -1,
+    INSTR_OUT_OF_BOUNDS = -2,
+    INSTR_INVALID_TARGET = -3,
+    INSTR_OUT_OF_RANGE = -4,
+    INSTR_OBSTRUCTED = -5,
+    INSTR_MISSING_SPACE = -6
+} syscall_result;
+
+typedef enum {
+    SYSCALL_SET_COLOR = -1,
+    SYSCALL_SET_SYMBOL = -2,
+    SYSCALL_RENDER = -3,
+    SYSCALL_KILL_ENTITY = -4,
+    SYSCALL_SPEND_ACTIONS = -5,
+    SYSCALL_FEED = -6,
+    SYSCALL_REGISTER_PLAYER_EVENT = -7,
+    SYSCALL_CANCEL_THIS_EVENT = -8,
+    SYSCALL_MOVE_ENTITY = -9,
+    SYSCALL_LOAD_ARGUMENTS = -10,
+    SYSCALL_CREATE_EVENT = -11,
+    SYSCALL_GET_X = -12,
+    SYSCALL_GET_Y = -13,
+    SYSCALL_FIELD_GET_FIRST_VEHICLE = -14,
+    SYSCALL_FIELD_HAS_ENEMY = -15,
+    SYSCALL_FIELD_HAS_ALLY = -16,
+    SYSCALL_FIELD_PROPERTIES = -17,
+    SYSCALL_GET_ID = -18,
+    SYSCALL_PLACE_TILE = -19,
+    SYSCALL_ROUND = -20,
+    SYSCALL_ACTIONS = -21,
+} syscall_id;
+
+int handle_syscall(exec_context* c, syscall_id syscall);
+
+#endif

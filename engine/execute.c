@@ -8,6 +8,10 @@ void debug_print(exec_context* c) {
     fprintf(stderr,"\nRound %i\n", _gs->round);
 
     switch (c->type) {
+        case NO_CONTEXT:
+            fprintf(stderr,"\n_ %s\n", c->event->template->name);
+            break;
+
         case ENTITY_CONTEXT:
             switch (c->entity->type) {
                 case ENTITY_PLAYER:
@@ -37,6 +41,9 @@ void debug_print(exec_context* c) {
 
 void clean_up(exec_context* c) {
     switch (c->type) {
+        case NO_CONTEXT:
+            break;
+
         case ENTITY_CONTEXT:
             switch (c->entity->type) {
                 case ENTITY_PLAYER:
@@ -62,6 +69,9 @@ void clean_up(exec_context* c) {
                     c->dp = 2; // Skip intial declarations
                     break;
             }
+            break;
+
+        case FIELD_PROPERTY_CONTEXT:
             break;
     }
 }
@@ -115,7 +125,6 @@ void exec(exec_context* c) {
             case Instr_Extract: change = instr_extract(c); break;
             case Instr_LoadGlobal: change = instr_load(c, 0); break;
             case Instr_StoreGlobal: change = instr_store(c, 0); break;
-            case Instr_Meta: change = instr_meta(c); break;
             case Instr_Bits: change = instr_bits(c); break;
             case Instr_TCall: change = instr_tcall(c); break;
             default: break;

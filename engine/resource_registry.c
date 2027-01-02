@@ -1,15 +1,9 @@
 #include "resource_registry.h"
 
 #include "game_state.h"
-#include "game_rules.h"
-#include "log.h"
 
-#include <string.h>
-#include <stdlib.h>
-#include <stdio.h>
-
-resource* default_resource_registry;
-
+#include "stdlib.h"
+#include "string.h"
 
 void set_resource_entry(resource* registry, int resource, int amount, int max) {
     registry[resource].amount = amount;
@@ -17,7 +11,6 @@ void set_resource_entry(resource* registry, int resource, int amount, int max) {
 }
 
 void copy_resource_registry(const resource const* old_registry, resource* new_registry) {
-
     for(int r = 0; r < _gs->resource_count; r++)
         set_resource_entry(new_registry, r, old_registry[r].amount, old_registry[r].max);
 }
@@ -28,8 +21,7 @@ void copy_empty_resource_registry(const resource const * old_registry, resource*
 }
 
 void zero_out_registry(resource* registry) {
-    for(int r = 0; r < _gs->resource_count; r++) 
-        set_resource_entry(registry, r, 0, 0);
+    memset(registry, 0, sizeof(resource) * _gs->resource_count);
 }
 
 
@@ -63,4 +55,13 @@ char remaining_resource_space(resource* registry, int r) {
     if (max == -1) return -1;
     int amount = registry[r].amount;
     return max - amount;
+}
+
+
+resource* new_resource_registry() {
+    resource* new = malloc(sizeof(resource) * _gs->resource_count);
+    for(int i = 0; i < _gs->resource_count; i++) {
+        new->amount = _gs->resource_info[i].initial;
+        new->max = _gs->resource_info[i].maximum;
+    }
 }

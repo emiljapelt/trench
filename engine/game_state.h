@@ -58,6 +58,7 @@ typedef struct game_state {
     unsigned int computed_field_property_count;
     computed_field_property* computed_field_properties;
     unsigned int resource_count;
+    resource_info* resource_info;
     player_events_t player_events;
 } game_state;
 

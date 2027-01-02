@@ -15,7 +15,7 @@ let string_to_field s = match s with
   )
 
 let string_to_resource s = match StringMap.find_opt s !State.resources with
-  | Some r -> r
+  | Some(_,id) -> id
   | None -> raise_failure ("Unknown resource value: "^s)
 
 (*type var_name_generator = { mutable next : int }

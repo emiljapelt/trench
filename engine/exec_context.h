@@ -3,6 +3,7 @@
 
 
 typedef enum {
+    NO_CONTEXT,
     ENTITY_CONTEXT,
     EVENT_CONTEXT,
     FIELD_PROPERTY_CONTEXT,
@@ -12,7 +13,7 @@ typedef enum {
 
 // Should the context maybe contain the remaining steps/actions, and -1 mean unlimited?
 typedef struct exec_context {
-    context_type type;
+    context_type type : 8;
     int program_len;
     int* program;
     int* stack;

@@ -18,7 +18,7 @@
 #include "fields.h"
 #include "entity.h"
 #include "log.h"
-#include "builtins.h"
+#include "syscall.h"
 
 #pragma region DEFINITIONS
 
@@ -55,9 +55,8 @@ typedef enum {
   Instr_StoreGlobal =   30,
   Instr_LoadLocal =     31,
   Instr_StoreLocal =    32,
-  Instr_Meta =          33,
-  Instr_Bits =          34,
-  Instr_TCall =         35,
+  Instr_Bits =          33,
+  Instr_TCall =         34,
 
   Instr_DEBUG = 99,
 } instruction;
@@ -82,6 +81,10 @@ int is_true(int a) {
 
 void handle_error(exec_context* c, const char* msg) {
     switch (c->type) {
+        case NO_CONTEXT:
+            _log(ERROR, "Contextless execution failed: %s", msg);
+            break;
+
         case ENTITY_CONTEXT: {
             switch (c->entity->type) {
                 case ENTITY_PLAYER: {
@@ -100,6 +103,11 @@ void handle_error(exec_context* c, const char* msg) {
             _log(ERROR, "Event execution failed: %s", msg);
             break;
         }
+
+        case FIELD_PROPERTY_CONTEXT:
+            c->stack[0] = 0; // Default to false
+            _log(ERROR, "Computed field property failed: %s", msg);
+            break;
     }
 }
 
@@ -260,15 +268,8 @@ int instr_call(exec_context* c) {
         return 0;
     }
 
-    if (func_addr < 0) { // builtin handling
-        if (is_action(func_addr) && !use_resource(1, &c->actions)) {
-            c->dp--;
-            c->steps = 0;
-            c->stack[c->sp++] = func_addr;
-            c->stack[c->sp++] = arg_count;
-            return 0;
-        }
-        return handle_builtin_function(c, func_addr);
+    if (func_addr < 0) {
+        return handle_syscall(c, func_addr);
     }
 
     int args[arg_count];
@@ -425,76 +426,6 @@ int instr_extract(exec_context* c) {
     return 0;
 }
 
-// TODO: make into syscalls
-typedef enum {
-    META_ENTITY_X =     0, // This is now a syscall
-    META_ENTITY_Y =     1, // This is now a syscall
-    META_ENTITY_ID =    2,
-    META_ROUND =        5,
-    META_ACTIONS =      6,
-} meta_value;
-
-// This may no longer be nessesary
-int instr_meta(exec_context* c) {
-    meta_value meta = (meta_value)c->program[c->dp++];
-
-    if (c->sp + 1 >= _gr->stack_size) {
-        handle_error(c, stack_overflow_msg);
-        return 0;
-    }
-
-    // TODO: Reintroduce some player related 
-    switch (meta) {
-        case META_ENTITY_X: {
-            if (c->type == ENTITY_CONTEXT) {
-                int x, y;
-                if (location_coords(c->entity->location, &x, &y))
-                    c->stack[c->sp++] = x;
-                else 
-                    c->stack[c->sp++] = -1;
-            }
-            else 
-                c->stack[c->sp++] = -1;
-            break;
-        }
-        case META_ENTITY_Y: {
-            if (c->type == ENTITY_CONTEXT) {
-                int x, y;
-                if (location_coords(c->entity->location, &x, &y))
-                    c->stack[c->sp++] = y;
-                else 
-                    c->stack[c->sp++] = -1;
-            }
-            else 
-                c->stack[c->sp++] = -1;
-            break;
-        }
-        case META_ENTITY_ID:
-            if (c->type == ENTITY_CONTEXT)
-                c->stack[c->sp++] = c->entity->id;
-            else 
-                c->stack[c->sp++] = -1;
-            break;
-        /*case META_BOARD_WIDTH: // Unused
-            c->stack[c->sp++] = _gs->map_width;
-            break;
-        case META_BOARD_HEIGHT: // Unused
-            c->stack[c->sp++] = _gs->map_height;
-            break;*/
-        case META_ROUND:
-            c->stack[c->sp++] = _gs->round;
-            break;
-        case META_ACTIONS:
-            c->stack[c->sp++] = c->actions;
-            break;
-        default:
-            c->stack[c->sp++] = 0;
-            break;
-    }
-
-    return 0;
-}
-
 int instr_tcall(exec_context* c) {
     int arg_count = c->stack[--c->sp];
     int func_addr = c->stack[--c->sp];
@@ -510,15 +441,8 @@ int instr_tcall(exec_context* c) {
         return 0;
     }
 
-    if (func_addr < 0) { // builtin handling
-        if (is_action(func_addr) && !use_resource(1, &c->actions)) {
-            c->dp--;
-            c->steps = 0;
-            c->stack[c->sp++] = func_addr;
-            c->stack[c->sp++] = arg_count;
-            return 0;
-        }
-        return handle_builtin_function(c, func_addr);
+    if (func_addr < 0) {
+        return handle_syscall(c, func_addr);
     }
 
     int args[arg_count];

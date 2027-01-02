@@ -95,117 +95,6 @@ int streq(const char* a, const char* b) {
     return strcmp(a,b) == 0;
 }
 
-void ignore(int value, char* setting) {
-    _log(WARN, "'%i' does not make sense for setting '%s', ignoring it", value, setting);
-}
-
-void load_settings_struct(game_rules* gr, int settings_count, value settings) {
-    
-    // defaults
-    gr->program_size_limit = 0;
-    gr->stack_size = 1000;
-    gr->settings = (game_settings) {
-        .fireball = { .range = 5, .cost = 10, },
-        .shoot  = { .range = 6, .cost = 1 },
-        .bomb = { .range = 4 },
-        .meditate = { .amount = 20 },
-        .dispel = { .cost = 5 },
-        .mana_drain = { .cost = 20 },
-        .wall = { .cost = 10 },
-        .plant_tree = { .delay = 3 },
-        .bridge = { .cost = 20 },
-        .chop = { .sapling_chance = 30, .wood_gain = 10, },
-        .fortify = { .cost = 5, .range = 1, },
-        .projection = { .cost = 50, .upkeep = 10 },
-        .freeze = { .cost = 25, .duration = 2, .range = 5, .refreeze = 0, },
-        .look = { .range = -1, },
-        .scan = { .range = -1, },
-        .boat = { .cost = 30, .capacity = 4, .wood_cap = 50, .clay_cap = 50, .ammo_cap = 100, .sapling_cap = 20, .beartrap_cap = 20, .explosive_cap = 10, .metal_cap = 10 },
-        .throw_clay = { .range = 3, .cost = 1, },
-        .clay_pit = { .spread_limit = 1, .contain_limit = 100, .collect_max = 5, },
-        .clay_golem = { .cost = 5, },
-        .mine_shaft = { .cost = 10, },
-        .craft = { .ammo_per_metal = 3, .beartraps_per_metal = 1, },
-        .trench = { .cost = 0, .range = 1, },
-        .collect = { .range = 1, },
-        .obliviate = { .cost = 20, .range = 2, },
-        .blink = { .cost = 10, .duration = 2, },
-        .mine = { .cost = 1, },
-    };
-
-    for(int i = 0; i < settings_count; i++) {
-        //value setting = Field(settings, i);
-        const char* key = String_val(Field(Field(settings, i), 0));
-        int val = Int_val(Field(Field(settings, i), 1));
-
-        if (streq(key, "fireball.range")) gr->settings.fireball.range = val;
-        else if (streq(key, "fireball.cost")) gr->settings.fireball.cost = val;
-        else if (streq(key, "shoot.range")) gr->settings.shoot.range = val;
-        else if (streq(key, "shoot.cost")) gr->settings.shoot.cost = val;
-        else if (streq(key, "bomb.range")) gr->settings.bomb.range = val;
-        else if (streq(key, "bomb.cost")) gr->settings.bomb.cost = val;
-        else if (streq(key, "meditate.amount")) gr->settings.meditate.amount = val;
-        else if (streq(key, "dispel.cost")) gr->settings.dispel.cost = val;
-        else if (streq(key, "mana_drain.cost")) gr->settings.mana_drain.cost = val;
-        else if (streq(key, "wall.cost")) gr->settings.wall.cost = val;
-        else if (streq(key, "plant_tree.delay")) gr->settings.plant_tree.delay = val;
-        else if (streq(key, "bridge.cost")) gr->settings.bridge.cost = val;
-        else if (streq(key, "chop.sapling_chance")) gr->settings.chop.sapling_chance = val;
-        else if (streq(key, "chop.wood_gain")) gr->settings.chop.wood_gain = val;
-        else if (streq(key, "fortify.cost")) gr->settings.fortify.cost = val;
-        else if (streq(key, "fortify.range")) gr->settings.fortify.range = val;
-        else if (streq(key, "projection.cost")) gr->settings.projection.cost = val;
-        else if (streq(key, "projection.upkeep")) gr->settings.projection.upkeep = val;
-        else if (streq(key, "freeze.cost")) gr->settings.freeze.cost = val;
-        else if (streq(key, "freeze.duration")) gr->settings.freeze.duration = val;
-        else if (streq(key, "freeze.range")) gr->settings.freeze.range = val;
-        else if (streq(key, "freeze.refreeze")) gr->settings.freeze.refreeze = val;
-        else if (streq(key, "look.range")) gr->settings.look.range = val;
-        else if (streq(key, "scan.range")) gr->settings.scan.range = val;
-        else if (streq(key, "boat.cost")) gr->settings.boat.cost = val;
-        else if (streq(key, "boat.capacity")) gr->settings.boat.capacity = val;
-        else if (streq(key, "boat.wood_cap")) gr->settings.boat.wood_cap = val;
-        else if (streq(key, "boat.clay_cap")) gr->settings.boat.clay_cap = val;
-        else if (streq(key, "boat.ammo_cap")) gr->settings.boat.ammo_cap = val;
-        else if (streq(key, "boat.sapling_cap")) gr->settings.boat.sapling_cap = val;
-        else if (streq(key, "boat.beartrap_cap")) gr->settings.boat.beartrap_cap = val;
-        else if (streq(key, "boat.explosive_cap")) gr->settings.boat.explosive_cap = val;
-        else if (streq(key, "boat.metal_cap")) gr->settings.boat.metal_cap = val;
-        else if (streq(key, "program.stack_size")) {
-            if (val > 0) ignore(val, "program.stack_size");
-            else gr->stack_size = val;
-        }
-        else if (streq(key, "program.size_limit")) gr->program_size_limit = val;
-        else if (streq(key, "throw_clay.range")) gr->settings.throw_clay.range = val;
-        else if (streq(key, "throw_clay.cost")) gr->settings.throw_clay.cost = val;
-        else if (streq(key, "clay.spread_limit")) gr->settings.clay_pit.spread_limit = val;
-        else if (streq(key, "clay.contain_limit")) gr->settings.clay_pit.contain_limit = val;
-        else if (streq(key, "clay.collect_max")) gr->settings.clay_pit.collect_max = val;
-        else if (streq(key, "clay_golem.cost")) gr->settings.clay_golem.cost = val;
-        else if (streq(key, "mine_shaft.cost")) gr->settings.mine_shaft.cost = val;
-        else if (streq(key, "craft.ammo_per_metal")) gr->settings.craft.ammo_per_metal = val;
-        else if (streq(key, "craft.beartraps_per_metal")) gr->settings.craft.beartraps_per_metal = val;
-        else if (streq(key, "trench.range")) gr->settings.trench.range = val;
-        else if (streq(key, "trench.cost")) gr->settings.trench.cost = val;
-        else if (streq(key, "collect.range")) gr->settings.collect.range = val;
-        else if (streq(key, "obliviate.cost")) gr->settings.obliviate.cost = val;
-        else if (streq(key, "obliviate.range")) gr->settings.obliviate.range = val;
-        else if (streq(key, "blink.cost")) gr->settings.blink.cost = val;
-        else if (streq(key, "blink.duration")) gr->settings.blink.duration = val;
-        else if (streq(key, "mine.cost")) gr->settings.mine.cost = val;
-
-        else _log(WARN, "Unknown setting: %s", key);
-    }
-}
-
-void setup_default_resource_registry(int resource_count) {
-    default_resource_registry = malloc(resource_count * sizeof(resource));
-    for(int r = 0; r < resource_count; r++) {
-        default_resource_registry[r].amount = 0;
-        default_resource_registry[r].max = -1;
-    }
-}
-
 int compile_game(const char* path, game_rules* gr, game_state* gs) {
     static const value* compile_game_closure = NULL;
     if(compile_game_closure == NULL) compile_game_closure = caml_named_value("compile_game_file");
@@ -237,7 +126,8 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 .exec_mode = Int_val(Field(unwrapped_result, 9)),
                 .seed = seed,
                 .time_scale = (float)Double_val(Field(unwrapped_result, 12)),
-                .stack_size = 1000,
+                .stack_size = Int_val(Field(unwrapped_result, 13)),
+                .program_size_limit = Int_val(Field(unwrapped_result, 14)),
                 .debug = Bool_val(Field(unwrapped_result, 15)),
                 .viewport = {
                     .x = 0,
@@ -251,11 +141,7 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 .feed = Bool_val(Field(unwrapped_result, 19)),
             };
             if (gr->feed_width > gr->viewport.width)
-                gr->feed_width = gr->viewport.width;
-
-            load_settings_struct(gr, Int_val(Field(unwrapped_result, 13)), Field(unwrapped_result, 14));
-
-            
+                gr->feed_width = gr->viewport.width;            
 
             int player_count = Int_val(Field(unwrapped_result, 5));
             int team_count = Int_val(Field(unwrapped_result, 7));
@@ -288,8 +174,21 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 .tile_templates = malloc(sizeof(tile_template) * tile_template_count),
                 .computed_field_property_count = computed_field_property_count,
                 .computed_field_properties = malloc(sizeof(computed_field_property) * computed_field_property_count),
-                .resource_count = Int_val(Field(unwrapped_result, 10)),
             };
+
+            // Resource info
+            {
+                int resource_count = Int_val(Field(Field(unwrapped_result, 10),0));
+                value resource_infos = Field(Field(unwrapped_result, 10),1);
+
+                gs->resource_count = resource_count;
+                gs->resource_info = malloc(sizeof(resource_info) * resource_count);
+                for(int i = 0; i < resource_count; i++) {
+                    gs->resource_info[i].initial = Int_val(Field(Field(resource_infos,i),0));
+                    gs->resource_info[i].maximum = Int_val(Field(Field(resource_infos,i),1));
+                    gs->resource_info[i].dropable = Bool_val(Field(Field(resource_infos,i),2));
+                }
+            }
 
             for(int i = 0; i < event_template_count; i++) {
                 value template = Field(_event_templates, i);
@@ -438,8 +337,6 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
             stateless_stack = malloc(sizeof(int) * gr->stack_size);
             field_properties_stack = malloc(sizeof(int) * gr->stack_size);
 
-            setup_default_resource_registry(gs->resource_count);
-
             for(int i = 0; i < player_count; i++) {
                 value player_info = Field(Field(unwrapped_result, 6),i);
                 
@@ -457,8 +354,7 @@ int compile_game(const char* path, game_rules* gr, game_state* gs) {
                 player->post_death_events = array_list.create(4);
                 player->start_turn_events = array_list.create(4);
                 player->end_turn_events = array_list.create(4);
-                player->resources = malloc(sizeof(resource) * gs->resource_count);
-                copy_resource_registry(default_resource_registry, player->resources);
+                player->resources = new_resource_registry();
                 player->extra_files = array_list.create(Int_val(Field(player_info, 4)));
                 for(int f = 0; f < player->extra_files->size; f++) {
                     array_list.add(player->extra_files, strdup(String_val(Field((Field(player_info, 5)), f))));

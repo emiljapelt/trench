@@ -72,15 +72,15 @@ let load_features tw = match tw.value with
   | TRGArray _ -> tw |> filter is_string |> map load_string |> load_feature_strings
   | _ -> expected "a feature set" tw
 
-(* Load which resources actually exist from trg *)
-(* Likely only doable when trg library is implemented... *)
-let load_resource_info tw = match tw.value with
-  | TRGArray[TRGInt init; TRGInt max] -> (init, max)
-  | TRGInt i -> (i, -1)
-  | _ -> expected ("resource to be an int or an array of two ints") tw
-
 (* TODO: duplicate check *)
-let load_resources o = o |> map load_string |> List.mapi (fun i name -> (name, i)) |> StringMap.of_list
+
+let load_resource (n,o) = (n, RI {
+  initial = o |> entry "initial" |> default (TRGInt 0) |> load_int;
+  maximum = o |> entry "maximum" |> default (TRGInt (-1)) |> load_int;
+  dropable = o |> entry "dropable" |> default (TRGBool true) |> load_bool;
+})
+
+let load_resources o = o |> mapo load_resource |> List.mapi (fun i (name, info) -> (name, (info, i)))
 
 let load_color o = match o.value with
   | TRGArray[TRGInt r; TRGInt g; TRGInt b] -> 
@@ -138,26 +138,25 @@ let load_teams tw =
   State.team_libraries := StringMap.of_list (List.map (fun (TI team) -> (team.name, team.library)) teams); 
   teams
 
-
-let load_settings t =
-  let rec aux p t = match t with
-  | TRGObject o -> o |> StringMap.to_list |> List.map (fun (k,v) -> aux (k::p) v) |> List.flatten
-  | _ -> [p, t]
-  in aux [] t.value 
-    |> List.filter (snd >> wrap >> is_int)
-    |> List.map (fun (p,v) -> (p |> List.rev |> String.concat ".", v |> wrap |> load_int))
-
 let load_feed_width tw = match tw.value with
   | TRGInt i when i >= 0 -> i
   | _ -> expected "feed_width to be a non-negative int" tw
 
-let load_event_type o = match o.value with
+let load_event_state o = match o.value with
   | TRGString "stateless"
+  | TRGString "false"
+  | TRGString "none"
+  | TRGString "no"
+  | TRGBool false
   | TRGInt 0 -> 0
   | TRGString "stateful"
+  | TRGString "true"
+  | TRGString "some"
+  | TRGString "yes"
+  | TRGBool true
   | TRGInt 1 -> 1
   | TRGString "shared" -> 2
-  | _ -> expected "stateless/stateful/shared" o
+  | _ -> expected "none/some/shared" o
 
 
 let load_type o = match o.value with
@@ -173,7 +172,7 @@ let load_event_template (name, o) : event_template =
   ET {
     name = name;
     path = o |> entry "path" |> load_string;
-    event_type = o |> entry "type" |> default (TRGString "stateless") |> load_event_type;
+    event_type = o |> entry "state" |> default (TRGString "stateless") |> load_event_state;
     event_kind = o |> entry "kind" |> default (TRGInt 0) |> load_int;
     arguments = o |> entry "args" |> default (TRGObject StringMap.empty) |> load_event_arguments;
   }
@@ -264,15 +263,15 @@ let load_player_events o = PES {
 let load_game o : game_setup = 
   State.auto_resize := (o |> entry "auto_resize" |> default (TRGBool true) |> load_bool);
   State.features := (o |> entry "features" |> default (TRGBool false) |> load_features);
-  State.settings := (o |> entry "settings" |> default (TRGObject StringMap.empty));
 
   let properties = o |> entry "properties" |> load_properties in
   let property_map = properties |> property_bit |> StringMap.of_list in
 
   let resources = o |> entry "resources" |> load_resources in
+  let resource_map = resources |> StringMap.of_list in
 
   State.properties := property_map;
-  State.resources := resources;
+  State.resources := resource_map;
   State.system_library := o |> entry "system_library" |> optional_load load_string;
   State.shared_library := o |> entry "library" |> optional_load load_string;
   State.size_limit := o |> entry "program_size_limit" |> default (TRGInt (-1)) |> load_int;
@@ -288,7 +287,7 @@ let load_game o : game_setup =
 
   GS {
     teams = o |> entry "teams" |> load_teams;
-    resources = ();
+    resources = !State.resources |> StringMap.to_list |> List.map (snd >> fst) |> Array.of_list;
     actions = o |> entry "actions" |> default (TRGInt 1) |> load_int;
     steps = o |> entry "steps" |> default (TRGInt 100) |> load_int;
     mode = o |> entry "mode" |> default (TRGInt 0) |> load_mode;
@@ -297,7 +296,6 @@ let load_game o : game_setup =
     seed = o |> entry "seed" |> load_seed;
     time_scale = o |> entry "time_scale" |> default (TRGFloat 1.0) |> load_time_scale;
     map = o |> entry "map" |> load_map;
-    setting_overwrites = load_settings !State.settings;
     debug = o |> entry "debug" |> default (TRGBool false) |> load_bool;
     viewport = o |> entry "viewport" |> default (TRGArray[TRGInt 20; TRGInt 20]) |> load_viewport;
     auto_start = o |> entry "auto_start" |> default (TRGBool true) |> load_bool;
